@@ -1,0 +1,118 @@
+:root {
+  --font-display: 'Fraunces', 'Georgia', 'Times New Roman', serif;
+  --font-text: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
+
+  --bg: #f3efe7;
+  --bg-2: #ece7dc;
+  --surface: #fbf9f4;
+  --surface-2: #f1ece2;
+  --surface-3: #e7e1d5;
+  --ink: #191720;
+  --ink-2: #45413b;
+  --muted: #726c62;
+  --faint: #989186;
+  --line: #dad3c6;
+  --line-strong: #bdb4a2;
+
+  --accent: #5646d8;
+  --accent-2: #7a6bf0;
+  --accent-ink: #ffffff;
+  --accent-soft: #e9e5ff;
+  --accent-wash: #f2efff;
+
+  --orange: #c8512f;
+  --orange-soft: #f7e3dc;
+  --green: #1e7255;
+  --green-soft: #e0efe8;
+  --gold: #8f6210;
+  --gold-soft: #f4e9cf;
+  --blue: #2e6f8f;
+  --blue-soft: #dfeef5;
+  --rose: #b84a6a;
+  --rose-soft: #f6e1e8;
+
+  --code-bg: #1b1a22;
+  --code-ink: #f3f0e8;
+  --code-line: #34313d;
+
+  --shadow-sm: 0 1px 2px rgb(25 23 32 / 0.06), 0 4px 14px -8px rgb(25 23 32 / 0.18);
+  --shadow-md: 0 2px 4px rgb(25 23 32 / 0.05), 0 18px 40px -24px rgb(25 23 32 / 0.28);
+  --shadow-lg: 0 30px 80px -40px rgb(25 23 32 / 0.45);
+
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --container: 1200px;
+  --header-h: 72px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --topic-print: #5646d8;
+  --topic-print-soft: #e9e5ff;
+  --topic-money: #8f6210;
+  --topic-money-soft: #f4e9cf;
+  --topic-software: #2e6f8f;
+  --topic-software-soft: #dfeef5;
+  --topic-craft: #1e7255;
+  --topic-craft-soft: #e0efe8;
+  --topic-practice: #b84a6a;
+  --topic-practice-soft: #f6e1e8;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #121016;
+  --bg-2: #16141c;
+  --surface: #1a1821;
+  --surface-2: #211e29;
+  --surface-3: #292530;
+  --ink: #f3efe7;
+  --ink-2: #d6d0c5;
+  --muted: #a39c90;
+  --faint: #7c756a;
+  --line: #2f2b38;
+  --line-strong: #47414f;
+
+  --accent: #a295ff;
+  --accent-2: #bdb3ff;
+  --accent-ink: #171320;
+  --accent-soft: #2a2441;
+  --accent-wash: #211c34;
+
+  --orange: #f08a63;
+  --orange-soft: #3a2119;
+  --green: #6bcba5;
+  --green-soft: #16352a;
+  --gold: #e3b766;
+  --gold-soft: #362b16;
+  --blue: #7cbbd6;
+  --blue-soft: #122c37;
+  --rose: #f08fae;
+  --rose-soft: #381b26;
+
+  --code-bg: #0c0b10;
+  --code-ink: #f3f0e8;
+  --code-line: #2a2731;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 16px -8px rgb(0 0 0 / 0.5);
+  --shadow-md: 0 2px 4px rgb(0 0 0 / 0.3), 0 20px 50px -24px rgb(0 0 0 / 0.65);
+  --shadow-lg: 0 30px 80px -30px rgb(0 0 0 / 0.75);
+
+  --topic-print: #a295ff;
+  --topic-print-soft: #2a2441;
+  --topic-money: #e3b766;
+  --topic-money-soft: #362b16;
+  --topic-software: #7cbbd6;
+  --topic-software-soft: #122c37;
+  --topic-craft: #6bcba5;
+  --topic-craft-soft: #16352a;
+  --topic-practice: #f08fae;
+  --topic-practice-soft: #381b26;
+
+  color-scheme: dark;
+}

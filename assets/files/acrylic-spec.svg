@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" width="760" height="520" role="img" aria-labelledby="title desc">
+  <title id="title">Схема слоёв акрила Artiflex</title>
+  <desc id="desc">Изометрическая схема: прозрачная основа 2.5 мм, белая подложка, CMYK-слой и контур реза.</desc>
+  <defs>
+    <style>
+      .mono { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 10px; letter-spacing: 1.2px; fill: #2A2620; }
+      .muted { fill: #2A2620; opacity: .55; }
+      .note { fill: #2A2620; opacity: .7; }
+    </style>
+  </defs>
+  <rect width="760" height="520" fill="#FBF7EF"/>
+
+  <g class="mono">
+    <text x="40" y="46" font-size="11">ARTIFLEX / ACRYLIC SPEC</text>
+    <text x="720" y="46" text-anchor="end" class="muted">2.5 MM / UV PRINT</text>
+  </g>
+
+  <!-- base -->
+  <g transform="translate(70 96)">
+    <polygon points="0,96 300,0 600,96 300,192" fill="#DCEAF2" stroke="#2A2620" stroke-opacity=".45"/>
+    <polygon points="0,96 0,112 300,208 300,192" fill="#C6DAE6" stroke="#2A2620" stroke-opacity=".35"/>
+    <polygon points="600,96 600,112 300,208 300,192" fill="#B7CEDD" stroke="#2A2620" stroke-opacity=".35"/>
+    <text x="300" y="100" text-anchor="middle" class="mono">ACRYLIC 2.5 MM</text>
+  </g>
+
+  <!-- white -->
+  <g transform="translate(70 146)">
+    <polygon points="0,96 300,0 600,96 300,192" fill="#FFFFFF" stroke="#2A2620" stroke-opacity=".4"/>
+    <polygon points="0,96 0,110 300,206 300,192" fill="#F2EFE8" stroke="#2A2620" stroke-opacity=".28"/>
+    <text x="300" y="100" text-anchor="middle" class="mono">WHITE UNDERBASE / +1 MM</text>
+  </g>
+
+  <!-- cmyk -->
+  <g transform="translate(70 196)">
+    <polygon points="0,96 300,0 600,96 300,192" fill="#5B4BE0" fill-opacity=".55" stroke="#2A2620" stroke-opacity=".45"/>
+    <polygon points="0,96 0,108 300,204 300,192" fill="#4A3BC7" fill-opacity=".5" stroke="#2A2620" stroke-opacity=".28"/>
+    <text x="300" y="100" text-anchor="middle" class="mono" fill="#17161B">CMYK IMAGE / 300 DPI</text>
+  </g>
+
+  <!-- cut line -->
+  <g transform="translate(70 246)">
+    <polygon points="0,96 300,0 600,96 300,192" fill="none" stroke="#1F7A5A" stroke-width="1.4" stroke-dasharray="6 5"/>
+    <text x="300" y="100" text-anchor="middle" class="mono" fill="#1F7A5A">CUT PATH / CLOSED VECTOR</text>
+  </g>
+
+  <g class="mono">
+    <text x="66" y="380" class="note">1 / ОСНОВА</text>
+    <text x="66" y="398" class="muted">допуск ±0.2 мм</text>
+    <text x="286" y="380" class="note">2 / БЕЛЫЙ</text>
+    <text x="286" y="398" class="muted">расширить под цветом</text>
+    <text x="506" y="380" class="note">3 / ЦВЕТ</text>
+    <text x="506" y="398" class="muted">без прозрачностей</text>
+  </g>
+
+  <g stroke="#2A2620" stroke-opacity=".18">
+    <path d="M40 424h680"/>
+  </g>
+  <g class="mono">
+    <text x="40" y="452" class="note">MIN RADIUS / 1 MM</text>
+    <text x="240" y="452" class="muted">MIN BRIDGE / 1.5 MM</text>
+    <text x="470" y="452" class="muted">CUT-OFF / 1 MM</text>
+    <text x="720" y="452" text-anchor="end" class="muted">MOQ / 50–100 PCS</text>
+    <text x="40" y="492" class="muted">ARTIFLEX / PRINT KIT / REV. 2026.11</text>
+    <text x="720" y="492" text-anchor="end" class="muted">NOT TO SCALE</text>
+  </g>
+</svg>
