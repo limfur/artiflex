@@ -2,7 +2,7 @@ import { h, formatPrice, formatDate, plural, setMeta } from '../utils.js';
 import { icon } from '../icons.js';
 import { packs, packById, packMaterials, authorById, authors } from '../data.js';
 import { packCard, authorCard, verifiedBadge } from '../ui/cards.js';
-import { packCoverSvg, coverSvg, avatarSvg } from '../art.js';
+import { avatarSvg } from '../art.js';
 import { openPackCheckout } from '../ui/overlay.js';
 import { store } from '../store.js';
 import { showToast } from '../ui/toast.js';
@@ -94,7 +94,6 @@ export function renderPack(route) {
   const hero = h(
     'section',
     { class: 'pack-hero' },
-    h('div', { class: 'pack-hero-cover', html: packCoverSvg(pack) }),
     h(
       'div',
       { class: 'pack-hero-copy' },
@@ -162,7 +161,6 @@ export function renderPack(route) {
           'li',
           { class: 'pack-material' },
           h('span', { class: 'pack-material-num mono-note' }, String(index + 1).padStart(2, '0')),
-          h('span', { class: 'pack-material-cover', html: coverSvg(material) }),
           h(
             'span',
             { class: 'pack-material-main' },

@@ -1,7 +1,7 @@
 import { h, clear, isTypingTarget } from './utils.js';
 import { applyTheme, preferredTheme, toggleTheme } from './store.js';
 import { startRouter } from './router.js';
-import { renderHeader, renderFooter, renderBottomNav, updateChrome } from './ui/chrome.js';
+import { renderSidebar, renderHeader, renderFooter, renderBottomNav, updateChrome } from './ui/chrome.js';
 import { openPalette, closeOverlay } from './ui/overlay.js';
 import { refreshBookmarkCounts } from './ui/cards.js';
 import { renderHome } from './pages/home.js';
@@ -16,11 +16,14 @@ import { renderNotFound } from './pages/notFound.js';
 applyTheme(preferredTheme());
 
 const app = document.getElementById('app');
+const sidebar = renderSidebar();
 const header = renderHeader();
 const main = h('main', { id: 'main', class: 'site-main', tabindex: '-1' });
 const footer = renderFooter();
 const bottomNav = renderBottomNav();
-app.append(header, main, footer, bottomNav);
+const content = h('div', { class: 'app-content' }, header, main, footer);
+const shell = h('div', { class: 'app-shell' }, sidebar, content);
+app.append(shell, bottomNav);
 applyTheme(preferredTheme());
 
 let currentRoute = null;

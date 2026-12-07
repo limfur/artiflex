@@ -6,52 +6,32 @@ import { store } from '../store.js';
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || '');
 
 const navItems = [
-  { key: 'home', label: 'Библиотека', href: '#/' },
-  { key: 'catalog', label: 'Каталог', href: '#/catalog' },
-  { key: 'packs', label: 'Комплекты', href: '#/packs' },
-  { key: 'authors', label: 'Авторы', href: '#/authors' }
+  { key: 'home', label: 'Библиотека', href: '#/', icon: 'grid' },
+  { key: 'catalog', label: 'Каталог', href: '#/catalog', icon: 'list' },
+  { key: 'packs', label: 'Комплекты', href: '#/packs', icon: 'package' },
+  { key: 'authors', label: 'Авторы', href: '#/authors', icon: 'users' }
 ];
 
-function navLink(item) {
+const personalItems = [
+  { key: 'bookmarks', label: 'Закладки', href: '#/bookmarks', icon: 'bookmark' }
+];
+
+function brandBlock(className = 'brand') {
   return h(
     'a',
-    { class: 'nav-link', href: item.href, 'data-nav': item.key },
-    item.label
-  );
-}
-
-export function renderHeader() {
-  const header = h('header', { class: 'site-header', id: 'site-header' });
-  const inner = h('div', { class: 'container header-inner' });
-
-  const brand = h(
-    'a',
-    { class: 'brand', href: '#/', 'aria-label': 'Artiflex — на главную' },
+    { class: className, href: '#/', 'aria-label': 'Artiflex — на главную' },
     h('span', { class: 'brand-mark', html: logoSvg(34) }),
     h(
       'span',
       { class: 'brand-text' },
       h('span', { class: 'brand-name' }, 'Artiflex'),
-      h('span', { class: 'brand-sub' }, 'tech library')
+      h('span', { class: 'brand-sub' }, 'библиотека знаний')
     )
   );
+}
 
-  const nav = h('nav', { class: 'main-nav', 'aria-label': 'Основная навигация' }, navItems.map(navLink));
-
-  const searchTrigger = h(
-    'button',
-    {
-      class: 'search-trigger',
-      type: 'button',
-      'data-open-search': '',
-      'aria-label': 'Открыть поиск'
-    },
-    icon('search', { size: 17 }),
-    h('span', { class: 'search-trigger-label' }, 'Поиск по библиотеке'),
-    h('kbd', { class: 'kbd' }, isMac ? '⌘ K' : 'Ctrl K')
-  );
-
-  const themeBtn = h(
+function themeButton() {
+  return h(
     'button',
     {
       class: 'icon-btn theme-toggle',
@@ -63,6 +43,107 @@ export function renderHeader() {
     },
     h('span', { class: 'theme-icon theme-icon-sun', html: icon('sun', { size: 18 }).outerHTML }),
     h('span', { class: 'theme-icon theme-icon-moon', html: icon('moon', { size: 18 }).outerHTML })
+  );
+}
+
+function navLink(item) {
+  return h('a', { class: 'nav-link', href: item.href, 'data-nav': item.key }, item.label);
+}
+
+function sidebarLink(item) {
+  const isBookmarks = item.key === 'bookmarks';
+  return h(
+    'a',
+    { class: 'sidebar-link', href: item.href, 'data-nav': item.key },
+    icon(item.icon, { size: 18 }),
+    h('span', { class: 'sidebar-link-label' }, item.label),
+    isBookmarks
+      ? h('span', { class: 'sidebar-count', 'data-bookmark-count': '', hidden: '' }, '0')
+      : null
+  );
+}
+
+export function renderSidebar() {
+  const sidebar = h('aside', { class: 'sidebar', 'aria-label': 'Боковая навигация' });
+
+  const search = h(
+    'button',
+    {
+      class: 'sidebar-search',
+      type: 'button',
+      'data-open-search': '',
+      'aria-label': 'Открыть поиск'
+    },
+    icon('search', { size: 16 }),
+    h('span', {}, 'Поиск'),
+    h('kbd', { class: 'kbd' }, isMac ? '⌘ K' : 'Ctrl K')
+  );
+
+  const nav = h(
+    'nav',
+    { class: 'sidebar-nav', 'aria-label': 'Основная навигация' },
+    h('span', { class: 'sidebar-label' }, 'Библиотека'),
+    navItems.map(sidebarLink),
+    h('span', { class: 'sidebar-label sidebar-label-spaced' }, 'Личное'),
+    personalItems.map(sidebarLink)
+  );
+
+  const publish = h(
+    'a',
+    { class: 'sidebar-cta', href: '#/authors' },
+    icon('plus', { size: 16 }),
+    'Стать автором'
+  );
+
+  const foot = h(
+    'div',
+    { class: 'sidebar-foot' },
+    h(
+      'div',
+      { class: 'sidebar-theme' },
+      h('span', { class: 'sidebar-theme-label' }, 'Оформление'),
+      themeButton()
+    ),
+    h('span', { class: 'sidebar-note mono-note' }, 'Демо · данные локально')
+  );
+
+  sidebar.append(
+    brandBlock('brand sidebar-brand'),
+    h(
+      'div',
+      { class: 'sidebar-profile' },
+      h('span', { class: 'profile-avatar' }, 'A'),
+      h(
+        'span',
+        { class: 'profile-text' },
+        h('strong', {}, 'Локальный профиль'),
+        h('span', {}, 'демо-доступ')
+      )
+    ),
+    search,
+    nav,
+    publish,
+    foot
+  );
+
+  return sidebar;
+}
+
+export function renderHeader() {
+  const header = h('header', { class: 'site-header', id: 'site-header' });
+  const inner = h('div', { class: 'container header-inner' });
+
+  const searchTrigger = h(
+    'button',
+    {
+      class: 'search-trigger',
+      type: 'button',
+      'data-open-search': '',
+      'aria-label': 'Открыть поиск'
+    },
+    icon('search', { size: 17 }),
+    h('span', { class: 'search-trigger-label' }, 'Поиск'),
+    h('kbd', { class: 'kbd' }, isMac ? '⌘ K' : 'Ctrl K')
   );
 
   const bookmarks = h(
@@ -90,7 +171,10 @@ export function renderHeader() {
     icon('menu', { size: 20 })
   );
 
-  inner.append(brand, nav, h('div', { class: 'header-actions' }, searchTrigger, bookmarks, themeBtn, menuBtn));
+  inner.append(
+    brandBlock(),
+    h('div', { class: 'header-actions' }, searchTrigger, bookmarks, themeButton(), menuBtn)
+  );
 
   const mobileMenu = h(
     'div',
@@ -98,12 +182,16 @@ export function renderHeader() {
     h(
       'div',
       { class: 'container mobile-menu-inner' },
-      h('nav', { class: 'mobile-nav', 'aria-label': 'Мобильная навигация' }, navItems.map(navLink)),
+      h(
+        'nav',
+        { class: 'mobile-nav', 'aria-label': 'Мобильная навигация' },
+        [...navItems, ...personalItems].map(navLink)
+      ),
       h(
         'div',
         { class: 'mobile-menu-footer' },
-        h('span', { class: 'mono-note' }, 'База технических знаний'),
-        themeBtn.cloneNode(true)
+        h('a', { class: 'btn btn-primary btn-sm', href: '#/authors' }, 'Стать автором'),
+        themeButton()
       )
     )
   );
@@ -122,8 +210,8 @@ export function renderFooter() {
     h(
       'div',
       { class: 'footer-brand' },
-      h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark', html: logoSvg(32) }), h('span', { class: 'brand-text' }, h('span', { class: 'brand-name' }, 'Artiflex'), h('span', { class: 'brand-sub' }, 'tech library'))),
-      h('p', { class: 'footer-lead' }, 'Не курс. Не лента. Инструмент для тех, кто делает вещи руками.'),
+      brandBlock(),
+      h('p', { class: 'footer-lead' }, 'Библиотека технических знаний для художников, которые работают с печатью, правом и производством.'),
       h('p', { class: 'footer-note mono-note' }, 'Демо-интерфейс · данные хранятся локально')
     ),
     h(
@@ -141,9 +229,9 @@ export function renderFooter() {
         ['Закладки', '#/bookmarks'],
         ['Поиск', '#/search']
       ]),
-      footerCol('О проекте', [
-        ['Манифест', '#/'],
-        ['Как проверяем', '#/authors'],
+      footerCol('Авторам', [
+        ['Как опубликовать', '#/authors'],
+        ['Как продавать', '#/packs'],
         ['Обновления', '#/material/cmyk-bleed'],
         ['Написать нам', 'mailto:hello@artiflex.example']
       ])
@@ -154,7 +242,7 @@ export function renderFooter() {
     'div',
     { class: 'footer-bottom' },
     h('span', {}, '© 2026 Artiflex'),
-    h('span', { class: 'footer-bottom-note' }, 'Сделано художниками, которые печатают тиражи.'),
+    h('span', { class: 'footer-bottom-note' }, 'Технические знания, а не уроки рисования.'),
     h('span', { class: 'mono-note' }, 'KZ / RU')
   );
 

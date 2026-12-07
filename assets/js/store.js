@@ -96,14 +96,14 @@ export const store = {
 export function preferredTheme() {
   const saved = storageGet(THEME_KEY, null);
   if (saved === 'light' || saved === 'dark') return saved;
-  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'dark';
 }
 
 export function applyTheme(theme) {
   const value = theme === 'dark' ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', value);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', value === 'dark' ? '#141219' : '#F3EFE7');
+  if (meta) meta.setAttribute('content', value === 'dark' ? '#101014' : '#F7F5FB');
   const toggles = document.querySelectorAll('[data-theme-toggle]');
   toggles.forEach((btn) => {
     btn.setAttribute('aria-pressed', value === 'dark' ? 'true' : 'false');

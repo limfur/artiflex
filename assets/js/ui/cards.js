@@ -1,6 +1,6 @@
 import { h, formatDate, formatPrice, plural, highlightNode } from '../utils.js';
 import { icon } from '../icons.js';
-import { coverSvg, packCoverSvg, avatarSvg } from '../art.js';
+import { avatarSvg } from '../art.js';
 import { authorById, authorMaterials, packs, packMaterials, topicById } from '../data.js';
 import { store } from '../store.js';
 import { showToast } from './toast.js';
@@ -72,19 +72,6 @@ export function materialCard(material, opts = {}) {
 
   const card = h('article', { class: `m-card${wide ? ' m-card-wide' : ''}`, 'data-material-id': material.id });
 
-  const cover = h(
-    'a',
-    {
-      class: 'm-cover',
-      href: `#/material/${material.id}`,
-      tabindex: '-1',
-      'aria-hidden': 'true'
-    },
-    h('span', { class: 'm-cover-art', html: coverSvg(material) }),
-    material.locked && !unlocked ? h('span', { class: 'm-cover-lock' }, icon('lock', { size: 14 })) : null
-  );
-  cover.appendChild(bookmarkButton(material));
-
   const eyebrow = h(
     'div',
     { class: 'm-eyebrow' },
@@ -148,7 +135,7 @@ export function materialCard(material, opts = {}) {
     foot
   );
 
-  card.append(cover, body);
+  card.append(body, bookmarkButton(material));
   return card;
 }
 
@@ -238,11 +225,15 @@ export function packCard(pack) {
   return h(
     'a',
     { class: 'pack-card', href: `#/packs/${pack.id}` },
-    h('div', { class: 'pack-cover', html: packCoverSvg(pack) }),
     h(
       'div',
       { class: 'pack-body' },
-      h('span', { class: 'pack-kicker' }, `${list.length} материала · ${pack.filesCount} файлов`),
+      h(
+        'div',
+        { class: 'pack-top' },
+        h('span', { class: 'pack-index mono-note' }, 'Комплект процесса'),
+        h('span', { class: 'pack-files-count' }, icon('layers', { size: 13 }), `${list.length} материала`)
+      ),
       h('h3', { class: 'pack-title' }, pack.title),
       h('p', { class: 'pack-subtitle' }, pack.subtitle),
       h(

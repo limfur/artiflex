@@ -932,18 +932,18 @@
   font-weight: 700;
 }
 
-.prose ul:not(.tag-list) {
+.prose ul:not(.tag-list):not(.paywall-list) {
   display: grid;
   gap: 7px;
   padding-left: 2px;
 }
 
-.prose ul:not(.tag-list) li {
+.prose ul:not(.tag-list):not(.paywall-list) li {
   position: relative;
   padding-left: 18px;
 }
 
-.prose ul:not(.tag-list) li::before {
+.prose ul:not(.tag-list):not(.paywall-list) li::before {
   content: '';
   position: absolute;
   left: 2px;
@@ -1096,6 +1096,136 @@
 .data-table tbody tr:last-child th,
 .data-table tbody tr:last-child td {
   border-bottom: 0;
+}
+
+/* Violet library pass */
+.m-card {
+  border-radius: var(--radius-lg);
+}
+
+.m-card > .bookmark-toggle {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 2;
+}
+
+.m-eyebrow {
+  padding-right: 42px;
+}
+
+.m-body {
+  gap: 9px;
+  padding: 18px 18px 16px;
+}
+
+.m-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.22;
+  letter-spacing: -0.03em;
+}
+
+.m-card-wide {
+  display: block;
+}
+
+.m-card-wide .m-body {
+  padding: 28px 30px;
+}
+
+.m-card-wide .m-title {
+  font-size: clamp(24px, 2.4vw, 32px);
+}
+
+.m-card-wide .m-summary {
+  max-width: 72ch;
+}
+
+.pack-card {
+  border-radius: var(--radius-lg);
+}
+
+.pack-body {
+  gap: 9px;
+  padding: 22px;
+}
+
+.pack-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pack-index {
+  color: var(--accent);
+  font-size: 9px;
+}
+
+.pack-files-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--faint);
+  font-size: 10.5px;
+}
+
+.pack-title {
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.pack-subtitle {
+  font-size: 13px;
+}
+
+.pack-list svg {
+  color: var(--accent);
+}
+
+.pack-price strong {
+  font-weight: 600;
+}
+
+.topic-tile {
+  gap: 9px;
+  border-radius: var(--radius-lg);
+}
+
+.topic-tile h3 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.topic-tile-all {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  background: var(--accent-wash);
+}
+
+.topic-tile-all .topic-index {
+  color: var(--accent);
+  font-size: 14px;
+}
+
+.prose ul:not(.tag-list):not(.paywall-list) li::before {
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  transform: none;
+}
+
+@media (max-width: 760px) {
+  .m-card-wide .m-body {
+    padding: 20px;
+  }
+
+  .m-title {
+    font-size: 19px;
+  }
 }
 
 .data-table tbody tr:hover {

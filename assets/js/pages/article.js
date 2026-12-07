@@ -8,7 +8,7 @@ import {
   plural
 } from '../utils.js';
 import { icon } from '../icons.js';
-import { coverSvg, avatarSvg } from '../art.js';
+import { avatarSvg } from '../art.js';
 import { materialById, topicById, authorById, authorMaterials, packs } from '../data.js';
 import { store } from '../store.js';
 import { verifiedBadge, lockBadge, bookmarkButton } from '../ui/cards.js';
@@ -131,19 +131,6 @@ export function renderArticle(route) {
   );
   container.appendChild(head);
 
-  const cover = h(
-    'figure',
-    { class: 'article-cover' },
-    h('div', { class: 'article-cover-art', html: coverSvg(material, { label: material.subtopic.toUpperCase() }) }),
-    h(
-      'figcaption',
-      {},
-      h('span', {}, `Спецификация / ${material.subtopic}`),
-      h('span', {}, material.appliesTo)
-    )
-  );
-  container.appendChild(cover);
-
   if (material.locked && unlocked) {
     container.appendChild(
       h(
@@ -193,7 +180,6 @@ function relatedCard(material) {
   return h(
     'a',
     { class: 'related-card', href: `#/material/${material.id}` },
-    h('span', { class: 'related-cover', html: coverSvg(material) }),
     h(
       'span',
       { class: 'related-body' },

@@ -1,27 +1,25 @@
-import { h } from '../utils.js';
+import { h, setMeta } from '../utils.js';
 import { icon } from '../icons.js';
 import { openPalette } from '../ui/overlay.js';
 import { materialCard, topicTile } from '../ui/cards.js';
-import { showToast } from '../ui/toast.js';
-import { topics, tasks, featuredMaterials, workflows, principles, materials, authors, packs, materialById } from '../data.js';
+import { topics, featuredMaterials, workflows, principles, materials, authors } from '../data.js';
 import { navigate } from '../router.js';
 import { store } from '../store.js';
-import { setMeta } from '../utils.js';
 
 export function renderHome() {
   setMeta(
-    'Технические знания для художников',
-    'Artiflex — библиотека технических знаний: препресс, акрил, ставки, договоры, софт и практика. Проверенные регламенты, шаблоны и расчёты.',
+    'Библиотека технических знаний',
+    'Artiflex — библиотека, где художники публикуют и продают технические знания: препресс, производство мерча, юридические документы, ставки и софт.',
   );
 
   const page = h('div', { class: 'page page-home' });
-  page.append(heroSection(), tasksSection(), featuredSection(), workflowsSection(), topicsSection(), manifestSection());
+  page.append(heroSection(), routesSection(), featuredSection(), topicsSection(), authorsSection(), principlesSection());
   return page;
 }
 
 function heroSection() {
   const input = h('input', {
-    class: 'hero-search-input',
+    class: 'home-search-input',
     type: 'search',
     name: 'q',
     placeholder: 'Например: вылеты под обрез, MOQ, TAC 300%',
@@ -30,10 +28,10 @@ function heroSection() {
   });
   const form = h(
     'form',
-    { class: 'hero-search', role: 'search' },
-    h('span', { class: 'hero-search-icon' }, icon('search', { size: 20 })),
+    { class: 'home-search', role: 'search' },
+    h('span', { class: 'home-search-icon' }, icon('search', { size: 20 })),
     input,
-    h('button', { class: 'btn btn-primary hero-search-btn', type: 'submit' }, 'Найти')
+    h('button', { class: 'btn btn-primary home-search-btn', type: 'submit' }, 'Найти')
   );
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -61,146 +59,78 @@ function heroSection() {
     )
   );
 
-  const stats = h(
-    'div',
-    { class: 'hero-stats' },
-    statItem(String(materials.length), 'материалов'),
-    statItem(String(authors.length), 'автора'),
-    statItem(String(topics.length), 'разделов'),
-    statItem('100%', 'с источниками')
-  );
-
-  const copy = h(
-    'div',
-    { class: 'hero-copy' },
+  return h(
+    'section',
+    { class: 'home-hero' },
     h(
       'div',
-      { class: 'kicker' },
-      h('span', { class: 'kicker-dot' }),
-      'База технических знаний · KZ / RU'
-    ),
-    h(
-      'h1',
-      { class: 'hero-title' },
-      'Технические знания, ',
-      h('em', {}, 'проверенные'),
-      ' тиражом.'
-    ),
-    h(
-      'p',
-      { class: 'hero-lead' },
-      'Вылеты, цвет, фабрики, ставка, договоры и софт. Короткие регламенты, шаблоны и расчёты от художников, которые уже отпечатали тираж и получили оплату.'
-    ),
-    form,
-    h('div', { class: 'hero-suggestions' }, h('span', { class: 'suggest-label' }, 'Часто ищут:'), chips),
-    stats
-  );
-
-  const visual = h(
-    'div',
-    { class: 'hero-visual' },
-    specCard(),
-    h(
-      'div',
-      { class: 'hero-float' },
-      h('span', { class: 'hero-float-icon' }, icon('shield-check', { size: 18 })),
+      { class: 'container home-hero-inner' },
       h(
         'span',
-        {},
-        h('strong', {}, 'Проверено 12.11.2026'),
-        h('span', {}, 'автор, источники, ревизия')
+        { class: 'kicker' },
+        h('span', { class: 'kicker-dot' }),
+        'Библиотека знаний · KZ / RU'
+      ),
+      h(
+        'h1',
+        { class: 'home-hero-title' },
+        'Меньше шума.',
+        h('br'),
+        h('span', { class: 'accent-text' }, 'Больше мастерства.')
+      ),
+      h(
+        'p',
+        { class: 'home-hero-lead' },
+        'Artiflex — библиотека, где художники публикуют и продают технические знания: препресс, производство мерча, юридические документы, ставки и софт. Без уроков рисования — только то, что нужно для работы.'
+      ),
+      form,
+      h('div', { class: 'home-suggestions' }, h('span', { class: 'suggest-label' }, 'Часто ищут:'), chips),
+      h(
+        'div',
+        { class: 'home-stats' },
+        statItem(String(materials.length), 'материалов'),
+        statItem(String(authors.length), 'автора'),
+        statItem(String(topics.length), 'разделов'),
+        statItem('100%', 'с источниками')
       )
     )
   );
-
-  return h('section', { class: 'hero' }, h('div', { class: 'container hero-grid' }, copy, visual));
 }
 
 function statItem(value, label) {
-  return h('div', { class: 'hero-stat' }, h('strong', {}, value), h('span', {}, label));
+  return h('div', { class: 'home-stat' }, h('strong', {}, value), h('span', {}, label));
 }
 
-function specCard() {
-  const rows = [
-    ['Bleed', '2 мм'],
-    ['Safe', '4 мм'],
-    ['TAC', '≤ 300%'],
-    ['Profile', 'ISO Coated v2']
-  ];
-  const swatches = [
-    ['C', '100', '#2FA8D7'],
-    ['M', '80', '#D9418A'],
-    ['Y', '90', '#F0C020'],
-    ['K', '60', '#2B2830']
-  ];
-  return h(
-    'aside',
-    { class: 'spec-card', 'aria-label': 'Пример технической спецификации печати' },
-    h(
-      'div',
-      { class: 'spec-top' },
-      h('span', {}, 'ARTIFLEX / SPEC 01'),
-      h('span', {}, 'REV. 2026.11')
-    ),
-    h('div', { class: 'spec-title' }, 'PRINT', h('span', {}, 'READY')),
-    h('div', { class: 'spec-sub' }, 'FILE PREFLIGHT / PRINT SPEC'),
-    h(
-      'div',
-      { class: 'spec-swatches' },
-      swatches.map(([letter, value, color]) =>
-        h(
-          'div',
-          { class: 'spec-swatch' },
-          h('span', { class: 'spec-swatch-color', style: { background: color } }),
-          h('span', { class: 'spec-swatch-label' }, `${letter} ${value}`)
-        )
-      )
-    ),
-    h(
-      'div',
-      { class: 'spec-table' },
-      rows.map(([key, value]) =>
-        h('div', { class: 'spec-row' }, h('span', {}, key), h('strong', {}, value))
-      )
-    ),
-    h('div', { class: 'spec-stamp' }, h('span', {}, 'Verified'), h('span', {}, '12.11.26')),
-    h(
-      'div',
-      { class: 'spec-foot' },
-      h('span', {}, 'PAPER / 300 G/M²'),
-      h('span', {}, '4 + 0')
-    )
-  );
-}
-
-function tasksSection() {
-  const grid = h(
-    'div',
-    { class: 'task-grid' },
-    tasks.map((task, i) =>
-      h(
-        'a',
-        {
-          class: `task-card task-${task.accent}`,
-          href: `#/search?q=${encodeURIComponent(task.query)}`
-        },
-        h('span', { class: 'task-index mono-note' }, String(i + 1).padStart(2, '0')),
-        h('span', { class: 'task-icon' }, icon(task.icon, { size: 21 })),
-        h('h3', {}, task.title),
-        h('p', {}, task.text),
-        h('span', { class: 'task-arrow' }, icon('arrow-up-right', { size: 16 }))
-      )
-    )
-  );
-
+function routesSection() {
   return h(
     'section',
-    { class: 'section section-tasks' },
+    { class: 'section section-routes' },
     h(
       'div',
       { class: 'container' },
-      sectionHead('С чего начать', 'Выберите задачу', 'Библиотека собрана вокруг задач, а не вокруг «курсов». Найдите нужное за один шаг.'),
-      grid
+      sectionHead(
+        'С чего начать',
+        'Маршруты, а не курсы',
+        'Соберите последовательность действий — от файла до тиража или от ставки до оплаты.'
+      ),
+      h(
+        'div',
+        { class: 'route-grid' },
+        workflows.map((flow, index) =>
+          h(
+            'a',
+            { class: 'route-card', href: `#/material/${flow.materialId}` },
+            h('span', { class: 'route-index mono-note' }, `${String(index + 1).padStart(2, '0')} / маршрут`),
+            h('h3', {}, flow.title, icon('arrow-up-right', { size: 17 })),
+            h('p', {}, flow.description),
+            h(
+              'ol',
+              { class: 'route-steps' },
+              flow.steps.map((step, i) => h('li', {}, h('span', {}, String(i + 1).padStart(2, '0')), step))
+            )
+          )
+        )
+      )
     )
   );
 }
@@ -232,48 +162,10 @@ function featuredSection() {
       sectionHead(
         'Проверено и обновлено',
         'Свежие материалы',
-        'Каждый материал имеет автора, дату ревизии и список источников. То, что устарело, помечается, а не тихо исчезает.',
+        'У каждого материала есть автор, дата ревизии и список источников. Устаревшее помечается, а не исчезает молча.',
         { href: '#/catalog', label: 'Все материалы' }
       ),
       grid
-    )
-  );
-}
-
-function workflowsSection() {
-  return h(
-    'section',
-    { class: 'section section-workflows' },
-    h(
-      'div',
-      { class: 'container' },
-      sectionHead('Маршруты', 'Процессы, а не курсы', 'Соберите последовательность действий — от файла до тиража или от ставки до оплаты.'),
-      h(
-        'div',
-        { class: 'workflow-grid' },
-        workflows.map((flow) =>
-          h(
-            'a',
-            { class: 'workflow-card', href: `#/material/${flow.materialId}` },
-            h('span', { class: 'workflow-kicker mono-note' }, flow.kicker),
-            h('h3', {}, flow.title),
-            h('p', {}, flow.description),
-            h(
-              'ol',
-              { class: 'workflow-steps' },
-              flow.steps.map((step, i) =>
-                h(
-                  'li',
-                  {},
-                  h('span', { class: 'workflow-num' }, String(i + 1).padStart(2, '0')),
-                  h('span', {}, step)
-                )
-              )
-            ),
-            h('span', { class: 'workflow-link' }, 'Открыть маршрут', icon('arrow-right', { size: 15 }))
-          )
-        )
-      )
     )
   );
 }
@@ -286,48 +178,99 @@ function topicsSection() {
       'div',
       { class: 'container' },
       sectionHead(
-        'Каталог',
-        'Пять разделов',
-        'Печать, деньги, софт, рисунок и практика. Только темы, где есть проверенные материалы.',
+        'Навигация по знаниям',
+        'Что хотите узнать?',
+        'Печать, деньги, софт, производство и практика. Только темы, где есть проверенные материалы.',
         { href: '#/catalog', label: 'Весь каталог' }
       ),
       h(
         'div',
         { class: 'topics-grid' },
-        topics.map((topic, i) => topicTile(topic, { count: materials.filter((m) => m.topic === topic.id).length, index: i + 1 }))
+        topics.map((topic, i) => topicTile(topic, { count: materials.filter((m) => m.topic === topic.id).length, index: i + 1 })),
+        h(
+          'a',
+          { class: 'topic-tile topic-tile-all', href: '#/catalog' },
+          h(
+            'div',
+            { class: 'topic-tile-head' },
+            h('span', { class: 'topic-index' }, '→'),
+            h('span', { class: 'topic-count' }, `${materials.length} материалов`)
+          ),
+          h('h3', {}, 'Все материалы'),
+          h('p', {}, 'Полный каталог без фильтров: свежие, платные и бесплатные материалы.'),
+          h('span', { class: 'topic-open' }, 'Открыть каталог', icon('arrow-up-right', { size: 15 }))
+        )
       )
     )
   );
 }
 
-function manifestSection() {
+function authorsSection() {
   return h(
     'section',
-    { class: 'section section-manifest', id: 'manifest' },
+    { class: 'section section-authors-cta' },
     h(
       'div',
       { class: 'container' },
       h(
         'div',
-        { class: 'manifest-panel' },
+        { class: 'authors-cta' },
         h(
           'div',
-          { class: 'manifest-copy' },
-          h('span', { class: 'kicker kicker-light' }, 'Манифест'),
-          h('h2', {}, 'Не курс.', h('br'), 'Не лента.', h('br'), h('em', {}, 'Инструмент.')),
-          h('p', {}, 'Artiflex не учит рисовать. Он помогает довести работу до результата: отпечатать, продать, оформить, не выгореть.'),
-          h('a', { class: 'btn btn-light', href: '#/catalog' }, 'Открыть библиотеку', icon('arrow-right', { size: 16 }))
+          { class: 'authors-cta-copy' },
+          h('span', { class: 'kicker' }, 'Авторам'),
+          h('h2', {}, 'Публикуйте знания.', h('br'), h('span', { class: 'accent-text' }, 'Получайте оплату.')),
+          h(
+            'p',
+            {},
+            'Artiflex — не только библиотека для чтения. Авторы публикуют регламенты, юридические документы и полные руководства, собирают их в комплекты и продают доступ.'
+          ),
+          h(
+            'div',
+            { class: 'authors-cta-actions' },
+            h('a', { class: 'btn btn-primary', href: '#/authors' }, 'Стать автором', icon('arrow-right', { size: 16 })),
+            h('a', { class: 'btn btn-secondary', href: '#/packs' }, 'Как устроены комплекты')
+          )
         ),
         h(
           'ol',
-          { class: 'principles-list', id: 'principles' },
-          principles.map((p, i) =>
+          { class: 'authors-steps' },
+          [
+            ['Опубликуйте материал', 'Текст, файлы, источники и дата ревизии.'],
+            ['Пройдите проверку', 'Куратор смотрит факты, применимость и права.'],
+            ['Продавайте доступ', 'Отдельный материал или комплект целиком.']
+          ].map(([title, text], index) =>
             h(
               'li',
               {},
-              h('span', { class: 'principle-num mono-note' }, String(i + 1).padStart(2, '0')),
-              h('div', {}, h('h3', {}, p.title), h('p', {}, p.text))
+              h('span', { class: 'authors-step-num' }, String(index + 1).padStart(2, '0')),
+              h('div', {}, h('strong', {}, title), h('p', {}, text))
             )
+          )
+        )
+      )
+    )
+  );
+}
+
+function principlesSection() {
+  return h(
+    'section',
+    { class: 'section section-principles' },
+    h(
+      'div',
+      { class: 'container' },
+      sectionHead('Как устроена библиотека', 'Три правила', 'Без «полезных советов» без происхождения и материалов, которые устаревают молча.'),
+      h(
+        'div',
+        { class: 'principles-grid' },
+        principles.map((p, index) =>
+          h(
+            'article',
+            { class: 'principle-card' },
+            h('span', { class: 'principle-num mono-note' }, String(index + 1).padStart(2, '0')),
+            h('h3', {}, p.title),
+            h('p', {}, p.text)
           )
         )
       )
