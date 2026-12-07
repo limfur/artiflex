@@ -4,7 +4,7 @@ import { avatarSvg } from '../art.js';
 import { searchLibrary } from '../search.js';
 import { store } from '../store.js';
 import { navigate } from '../router.js';
-import { searchResult, verifiedBadge, materialCard } from '../ui/cards.js';
+import { searchResult, materialCard } from '../ui/cards.js';
 import { topics, materials } from '../data.js';
 import { openPalette } from '../ui/overlay.js';
 

@@ -217,9 +217,9 @@ export function openPalette(initialQuery = '') {
           )
       );
       addGroup(
-        'Проверенные материалы',
+        'Материалы',
         materials.slice(0, 4),
-        (m) => itemBase('file-text', m.title, `${m.subtopic} · ${m.readingTime} мин`, `#/material/${m.id}`, m.locked ? formatPrice(m.price, m.currency) : 'Бесплатно')
+        (m) => itemBase('file-text', m.title, m.subtopic, `#/material/${m.id}`, m.locked ? formatPrice(m.price, m.currency) : 'Бесплатно')
       );
       paintActive();
       return;
@@ -234,7 +234,7 @@ export function openPalette(initialQuery = '') {
         itemBase(
           'file-text',
           highlightNode(m.title, q),
-          `${m.subtopic} · ${m.readingTime} мин`,
+          m.subtopic,
           `#/material/${m.id}`,
           m.locked && !store.isUnlocked(m.id) ? formatPrice(m.price, m.currency) : m.locked ? 'Открыто' : 'Бесплатно'
         )

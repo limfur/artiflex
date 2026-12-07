@@ -2,7 +2,7 @@ import { h, plural, setMeta, formatDate } from '../utils.js';
 import { icon } from '../icons.js';
 import { materialById } from '../data.js';
 import { store } from '../store.js';
-import { materialCard, emptyState, verifiedBadge, bookmarkButton } from '../ui/cards.js';
+import { materialCard, emptyState, bookmarkButton } from '../ui/cards.js';
 import { showToast } from '../ui/toast.js';
 
 export function renderBookmarks() {

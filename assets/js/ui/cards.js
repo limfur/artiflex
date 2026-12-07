@@ -1,18 +1,9 @@
-import { h, formatDate, formatPrice, plural, highlightNode } from '../utils.js';
+import { h, formatPrice, plural, highlightNode } from '../utils.js';
 import { icon } from '../icons.js';
 import { avatarSvg } from '../art.js';
 import { authorById, authorMaterials, packs, packMaterials, topicById } from '../data.js';
 import { store } from '../store.js';
 import { showToast } from './toast.js';
-
-export function verifiedBadge(date, compact = false) {
-  return h(
-    'span',
-    { class: 'verified-badge' },
-    icon('shield-check', { size: compact ? 13 : 14 }),
-    h('span', {}, compact ? 'Проверено' : `Проверено · ${formatDate(date, { short: true })}`)
-  );
-}
 
 export function lockBadge() {
   return h('span', { class: 'lock-badge' }, icon('lock', { size: 12 }), 'Платный');
@@ -75,8 +66,7 @@ export function materialCard(material, opts = {}) {
   const eyebrow = h(
     'div',
     { class: 'm-eyebrow' },
-    h('span', { class: 'm-topic' }, `${topic ? topic.short : 'Материал'} / ${material.subtopic}`),
-    verifiedBadge(material.verifiedAt, true)
+    h('span', { class: 'm-topic' }, `${topic ? topic.short : 'Материал'} / ${material.subtopic}`)
   );
 
   const title = h(
@@ -98,8 +88,6 @@ export function materialCard(material, opts = {}) {
           h('span', {}, author.name)
         )
       : null,
-    h('span', { class: 'meta-dot' }),
-    h('span', { class: 'meta-item' }, icon('clock', { size: 14 }), `${material.readingTime} мин`),
     h('span', { class: 'meta-dot' }),
     h('span', { class: 'meta-item' }, material.level)
   );
@@ -150,8 +138,7 @@ export function searchResult(material, query) {
       h(
         'div',
         { class: 'm-eyebrow' },
-        h('span', { class: 'm-topic' }, `${topic ? topic.short : ''} / ${material.subtopic}`),
-        verifiedBadge(material.verifiedAt, true)
+        h('span', { class: 'm-topic' }, `${topic ? topic.short : ''} / ${material.subtopic}`)
       ),
       h(
         'h3',
@@ -162,8 +149,6 @@ export function searchResult(material, query) {
       h(
         'div',
         { class: 'm-meta' },
-        h('span', { class: 'meta-item' }, icon('clock', { size: 14 }), `${material.readingTime} мин`),
-        h('span', { class: 'meta-dot' }),
         h('span', { class: 'meta-item' }, material.level),
         h('span', { class: 'meta-dot' }),
         h('span', { class: 'meta-item' }, topic ? topic.name : '')

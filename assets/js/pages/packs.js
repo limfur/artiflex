@@ -1,11 +1,10 @@
-import { h, formatPrice, formatDate, plural, setMeta } from '../utils.js';
+import { h, formatPrice, plural, setMeta } from '../utils.js';
 import { icon } from '../icons.js';
-import { packs, packById, packMaterials, authorById, authors } from '../data.js';
-import { packCard, authorCard, verifiedBadge } from '../ui/cards.js';
+import { packs, packById, packMaterials, authorById } from '../data.js';
+import { packCard } from '../ui/cards.js';
 import { avatarSvg } from '../art.js';
 import { openPackCheckout } from '../ui/overlay.js';
 import { store } from '../store.js';
-import { showToast } from '../ui/toast.js';
 
 export function renderPacks() {
   setMeta('Комплекты процесса', 'Комплекты Artiflex: материалы, файлы и шаблоны, собранные в один процесс.');
@@ -17,7 +16,7 @@ export function renderPacks() {
       'header',
       { class: 'page-head packs-head' },
       h('span', { class: 'kicker' }, 'Комплекты процесса'),
-      h('h1', {}, 'Не курсы. Маршруты.'),
+      h('h1', {}, 'Не курсы. Комплекты.'),
       h(
         'p',
         { class: 'page-lead' },
@@ -43,7 +42,7 @@ export function renderPacks() {
         'div',
         { class: 'how-grid' },
         [
-          ['01', 'Выберите маршрут', 'Печать, деньги или запуск мерча. Комплект собирает материалы в последовательность.'],
+          ['01', 'Выберите комплект', 'Печать, деньги или запуск мерча. Комплект собирает материалы в последовательность.'],
           ['02', 'Откройте доступ', 'Все материалы и файлы комплекта открываются вместе. Единый платёж, без подписки.'],
           ['03', 'Примените сегодня', 'Чек-листы, таблицы и шаблоны рассчитаны на работу, а не на конспект.']
         ].map(([num, title, text]) =>
@@ -68,7 +67,7 @@ export function renderPack(route) {
         { class: 'container empty-state empty-state-page' },
         h('span', { class: 'empty-icon' }, icon('package', { size: 26 })),
         h('h1', {}, 'Комплект не найден'),
-        h('p', {}, 'Откройте список комплектов и выберите маршрут.'),
+        h('p', {}, 'Откройте список комплектов и выберите подходящий.'),
         h('a', { class: 'btn btn-primary', href: '#/packs' }, 'К комплектам')
       )
     );
@@ -164,7 +163,7 @@ export function renderPack(route) {
           h(
             'span',
             { class: 'pack-material-main' },
-            h('span', { class: 'm-topic' }, `${material.subtopic} · ${material.readingTime} мин`),
+            h('span', { class: 'm-topic' }, material.subtopic),
             h('h3', {}, h('a', { href: `#/material/${material.id}` }, material.title)),
             h('span', { class: 'pack-material-sum' }, material.summary)
           ),
@@ -235,9 +234,8 @@ export function renderPack(route) {
     h(
       'div',
       { class: 'pack-info-card' },
-      h('span', { class: 'kicker' }, 'Проверка'),
-      h('p', {}, 'Материалы комплекта проверены авторами, имеют источники и дату ревизии. Файлы обновляются вместе с материалами.'),
-      verifiedBadge('2026-11-12')
+      h('span', { class: 'kicker' }, 'Источники'),
+      h('p', {}, 'У каждого материала комплекта есть автор и список источников. Файлы обновляются вместе с материалами.')
     ),
     author
       ? h(

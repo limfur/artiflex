@@ -1,7 +1,7 @@
 import { h, plural, setMeta } from '../utils.js';
 import { icon } from '../icons.js';
-import { topics, materials, authors, materialsInTopic, topicById } from '../data.js';
-import { materialCard, verifiedBadge } from '../ui/cards.js';
+import { topics, materials, materialsInTopic, topicById } from '../data.js';
+import { materialCard } from '../ui/cards.js';
 import { openPalette } from '../ui/overlay.js';
 
 export function renderCatalog(route) {
@@ -21,7 +21,7 @@ export function renderCatalog(route) {
       h(
         'p',
         { class: 'page-lead' },
-        'Проверенные технические материалы без курсовой воды. Выберите раздел или ищите по задаче.'
+        'Технические материалы без курсовой воды. Выберите раздел или ищите по задаче.'
       ),
       h(
         'div',
@@ -38,9 +38,7 @@ export function renderCatalog(route) {
           { class: 'catalog-stats' },
           h('span', {}, `${materials.length} ${plural(materials.length, ['материал', 'материала', 'материалов'])}`),
           h('span', { class: 'meta-dot' }),
-          h('span', {}, `${authors.length} автора`),
-          h('span', { class: 'meta-dot' }),
-          verifiedBadge('2026-11-12')
+          h('span', {}, `${topics.length} разделов`)
         )
       )
     )

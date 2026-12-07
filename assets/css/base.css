@@ -438,21 +438,6 @@ a.tag:hover {
   color: color-mix(in srgb, var(--accent-ink) 70%, transparent);
 }
 
-.verified-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px 3px 6px;
-  border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-}
-
 .lock-badge,
 .level-badge {
   display: inline-flex;

@@ -1014,47 +1014,6 @@
   margin-top: 56px;
 }
 
-.author-verify {
-  margin-top: 52px;
-  padding: clamp(24px, 3vw, 34px);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-}
-
-.author-verify h2 {
-  margin-top: 10px;
-  font-size: clamp(26px, 3vw, 34px);
-}
-
-.author-verify > p {
-  max-width: 720px;
-  margin-top: 12px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.65;
-}
-
-.author-verify-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 9px;
-  margin-top: 16px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.author-verify-meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.author-verify-meta svg {
-  color: var(--green);
-}
-
 /* Search page */
 .search-head {
   max-width: 900px;
@@ -2162,77 +2121,6 @@
   text-transform: uppercase;
 }
 
-.route-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.route-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 22px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  transition: transform 0.25s var(--ease), border-color 0.25s var(--ease), box-shadow 0.25s var(--ease);
-}
-
-.route-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--accent);
-  box-shadow: var(--shadow-sm);
-}
-
-.route-index {
-  color: var(--accent);
-  font-size: 9px;
-}
-
-.route-card h3 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.03em;
-}
-
-.route-card h3 svg {
-  color: var(--faint);
-  flex: none;
-}
-
-.route-card p {
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.route-steps {
-  display: grid;
-  gap: 6px;
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.route-steps li {
-  display: flex;
-  gap: 8px;
-  color: var(--ink-2);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.route-steps li span {
-  color: var(--faint);
-  font-family: var(--font-mono);
-  font-size: 9px;
-}
-
 .topics-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -2423,7 +2311,6 @@
 }
 
 @media (max-width: 900px) {
-  .route-grid,
   .principles-grid {
     grid-template-columns: minmax(0, 1fr);
   }

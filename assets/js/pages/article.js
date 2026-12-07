@@ -4,14 +4,13 @@ import {
   formatPrice,
   copyText,
   setMeta,
-  minutesLabel,
   plural
 } from '../utils.js';
 import { icon } from '../icons.js';
 import { avatarSvg } from '../art.js';
 import { materialById, topicById, authorById, authorMaterials, packs } from '../data.js';
 import { store } from '../store.js';
-import { verifiedBadge, lockBadge, bookmarkButton } from '../ui/cards.js';
+import { lockBadge, bookmarkButton } from '../ui/cards.js';
 import { openPaywall } from '../ui/overlay.js';
 import { showToast } from '../ui/toast.js';
 
@@ -95,11 +94,7 @@ export function renderArticle(route) {
     h(
       'div',
       { class: 'article-meta' },
-      verifiedBadge(material.verifiedAt),
-      h('span', { class: 'meta-sep' }),
       h('span', { class: 'meta-item' }, icon('refresh', { size: 14 }), `Обновлено ${formatDate(material.updatedAt)}`),
-      h('span', { class: 'meta-sep' }),
-      h('span', { class: 'meta-item' }, icon('clock', { size: 14 }), minutesLabel(material.readingTime)),
       h('span', { class: 'meta-sep' }),
       h('span', { class: 'meta-item' }, material.level),
       h('span', { class: 'meta-sep' }),
@@ -185,7 +180,7 @@ function relatedCard(material) {
       { class: 'related-body' },
       h('span', { class: 'm-topic' }, material.subtopic),
       h('h3', {}, material.title),
-      h('span', { class: 'related-meta' }, icon('clock', { size: 13 }), `${material.readingTime} мин`)
+      h('span', { class: 'related-meta' }, material.level)
     )
   );
 }
@@ -353,19 +348,13 @@ function sidebar(material, topic, author, unlocked) {
   const verifyCard = h(
     'div',
     { class: 'aside-card verify-card' },
-    h('span', { class: 'aside-label mono-note' }, 'Проверка'),
-    h(
-      'div',
-      { class: 'verify-row' },
-      h('span', {}, 'Ревизия'),
-      h('strong', {}, formatDate(material.verifiedAt, { year: true }))
-    ),
+    h('span', { class: 'aside-label mono-note' }, 'Источники'),
     h('div', { class: 'verify-row' }, h('span', {}, 'Версия'), h('strong', {}, material.version.split(',')[0])),
     h('div', { class: 'verify-row' }, h('span', {}, 'Источники'), h('strong', {}, String(material.sources ? material.sources.length : 0))),
     h(
       'p',
       { class: 'aside-note' },
-      'Мы указываем автора, дату и источники. Если требования изменились — материал получает новую ревизию.'
+      'У каждого материала есть автор и список источников. Если требования изменились — материал получает новую версию.'
     ),
     h(
       'a',

@@ -2,7 +2,7 @@ import { h, setMeta } from '../utils.js';
 import { icon } from '../icons.js';
 import { openPalette } from '../ui/overlay.js';
 import { materialCard, topicTile } from '../ui/cards.js';
-import { topics, featuredMaterials, workflows, principles, materials, authors } from '../data.js';
+import { topics, featuredMaterials, principles, materials } from '../data.js';
 import { navigate } from '../router.js';
 import { store } from '../store.js';
 
@@ -13,7 +13,7 @@ export function renderHome() {
   );
 
   const page = h('div', { class: 'page page-home' });
-  page.append(heroSection(), routesSection(), featuredSection(), topicsSection(), authorsSection(), principlesSection());
+  page.append(heroSection(), featuredSection(), topicsSection(), authorsSection(), principlesSection());
   return page;
 }
 
@@ -89,7 +89,6 @@ function heroSection() {
         'div',
         { class: 'home-stats' },
         statItem(String(materials.length), 'материалов'),
-        statItem(String(authors.length), 'автора'),
         statItem(String(topics.length), 'разделов'),
         statItem('100%', 'с источниками')
       )
@@ -99,40 +98,6 @@ function heroSection() {
 
 function statItem(value, label) {
   return h('div', { class: 'home-stat' }, h('strong', {}, value), h('span', {}, label));
-}
-
-function routesSection() {
-  return h(
-    'section',
-    { class: 'section section-routes' },
-    h(
-      'div',
-      { class: 'container' },
-      sectionHead(
-        'С чего начать',
-        'Маршруты, а не курсы',
-        'Соберите последовательность действий — от файла до тиража или от ставки до оплаты.'
-      ),
-      h(
-        'div',
-        { class: 'route-grid' },
-        workflows.map((flow, index) =>
-          h(
-            'a',
-            { class: 'route-card', href: `#/material/${flow.materialId}` },
-            h('span', { class: 'route-index mono-note' }, `${String(index + 1).padStart(2, '0')} / маршрут`),
-            h('h3', {}, flow.title, icon('arrow-up-right', { size: 17 })),
-            h('p', {}, flow.description),
-            h(
-              'ol',
-              { class: 'route-steps' },
-              flow.steps.map((step, i) => h('li', {}, h('span', {}, String(i + 1).padStart(2, '0')), step))
-            )
-          )
-        )
-      )
-    )
-  );
 }
 
 function sectionHead(kicker, title, text, link) {
@@ -160,9 +125,9 @@ function featuredSection() {
       'div',
       { class: 'container' },
       sectionHead(
-        'Проверено и обновлено',
+        'Обновления',
         'Свежие материалы',
-        'У каждого материала есть автор, дата ревизии и список источников. Устаревшее помечается, а не исчезает молча.',
+        'У каждого материала есть автор и список источников. Устаревшее помечается, а не исчезает молча.',
         { href: '#/catalog', label: 'Все материалы' }
       ),
       grid
@@ -180,7 +145,7 @@ function topicsSection() {
       sectionHead(
         'Навигация по знаниям',
         'Что хотите узнать?',
-        'Печать, деньги, софт, производство и практика. Только темы, где есть проверенные материалы.',
+        'Печать, деньги, софт, производство и практика. Только темы, где есть материалы.',
         { href: '#/catalog', label: 'Весь каталог' }
       ),
       h(
@@ -236,8 +201,8 @@ function authorsSection() {
           'ol',
           { class: 'authors-steps' },
           [
-            ['Опубликуйте материал', 'Текст, файлы, источники и дата ревизии.'],
-            ['Пройдите проверку', 'Куратор смотрит факты, применимость и права.'],
+            ['Опубликуйте материал', 'Текст, файлы и источники.'],
+            ['Соберите комплект', 'Объедините материалы по одному процессу.'],
             ['Продавайте доступ', 'Отдельный материал или комплект целиком.']
           ].map(([title, text], index) =>
             h(

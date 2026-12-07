@@ -1,7 +1,7 @@
-import { h, plural, formatDate, setMeta } from '../utils.js';
+import { h, plural, setMeta } from '../utils.js';
 import { icon } from '../icons.js';
-import { authors, authorById, authorMaterials, packs, packMaterials } from '../data.js';
-import { authorCard, materialCard, packCard, verifiedBadge } from '../ui/cards.js';
+import { authors, authorById, authorMaterials, packs } from '../data.js';
+import { authorCard, materialCard, packCard } from '../ui/cards.js';
 import { avatarSvg } from '../art.js';
 
 export function renderAuthors() {
@@ -19,13 +19,11 @@ export function renderAuthors() {
       h(
         'p',
         { class: 'page-lead' },
-        'Каждый автор — практик с проверяемой экспертизой. Мы указываем, что человек делает в профессии, а не сколько у него подписчиков.'
+        'Каждый автор — практик: полиграфист, мерчедел, колорист или юрист. Мы указываем, что человек делает в профессии, а не сколько у него подписчиков.'
       ),
       h(
         'div',
         { class: 'catalog-stats' },
-        h('span', {}, `${authors.length} автора`),
-        h('span', { class: 'meta-dot' }),
         h('span', {}, `${totalMaterials} материалов`),
         h('span', { class: 'meta-dot' }),
         h('span', {}, '100% с источниками')
@@ -47,7 +45,7 @@ export function renderAuthors() {
         h(
           'p',
           {},
-          'Мы публикуем не «вдохновение», а проверяемые технические знания: регламенты, расчёты, шаблоны и разборы ошибок. Если вы можете подтвердить практикой — напишите.'
+          'Мы публикуем не «вдохновение», а технические знания: регламенты, расчёты, шаблоны и разборы ошибок. Если вы можете подтвердить практикой — напишите.'
         ),
         h(
           'a',
@@ -61,7 +59,7 @@ export function renderAuthors() {
         { class: 'author-criteria' },
         [
           ['01', 'Практика', 'Вы делаете это в работе: печатаете, считаете, оформляете, рисуете.'],
-          ['02', 'Проверяемость', 'Источники, даты, версии и файлы, а не «я так делаю».'],
+          ['02', 'Источники', 'Ссылки, версии и файлы, а не «я так делаю».'],
           ['03', 'Польза', 'Материал заканчивается действием: чек-лист, шаблон, формула.']
         ].map(([num, title, text]) =>
           h('li', {}, h('span', { class: 'mono-note' }, num), h('div', {}, h('strong', {}, title), h('span', {}, text)))
@@ -121,8 +119,7 @@ export function renderAuthor(route) {
         h(
           'div',
           { class: 'author-name-row' },
-          h('h1', {}, author.name),
-          verifiedBadge(author.verified ? '2026-11-12' : null, true)
+          h('h1', {}, author.name)
         ),
         h('span', { class: 'author-handle' }, `@${author.handle}`),
         h('p', { class: 'author-role-line' }, author.role),
@@ -204,27 +201,6 @@ export function renderAuthor(route) {
       )
     );
   }
-
-  container.appendChild(
-    h(
-      'section',
-      { class: 'author-verify' },
-      h('span', { class: 'kicker' }, 'Экспертиза'),
-      h('h2', {}, 'Что проверяет автор'),
-      h(
-        'p',
-        {},
-        `${author.name} отвечает за материалы по темам: ${author.expertise.join(', ')}. Ревизии фиксируются в каждом материале, а спорные утверждения сопровождаются источниками.`
-      ),
-      h(
-        'div',
-        { class: 'author-verify-meta' },
-        h('span', {}, icon('shield-check', { size: 15 }), 'Проверен редакцией Artiflex'),
-        h('span', { class: 'meta-dot' }),
-        h('span', {}, `С нами с ${author.since}`)
-      )
-    )
-  );
 
   page.appendChild(container);
   return page;

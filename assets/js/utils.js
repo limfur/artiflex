@@ -94,10 +94,6 @@ export function plural(n, forms) {
   return forms[2];
 }
 
-export function minutesLabel(n) {
-  return `${n} мин`;
-}
-
 export function parseDate(iso) {
   if (!iso) return null;
   if (iso instanceof Date) return iso;
