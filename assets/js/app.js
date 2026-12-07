@@ -1,7 +1,7 @@
 import { h, clear, isTypingTarget } from './utils.js';
 import { applyTheme, preferredTheme, toggleTheme } from './store.js';
 import { startRouter } from './router.js';
-import { renderSidebar, renderHeader, renderFooter, renderBottomNav, updateChrome } from './ui/chrome.js';
+import { renderSidebar, renderHeader, renderFooter, renderBottomNav, updateChrome, refreshProfileChrome } from './ui/chrome.js';
 import { openPalette, closeOverlay } from './ui/overlay.js';
 import { refreshBookmarkCounts } from './ui/cards.js';
 import { renderHome } from './pages/home.js';
@@ -9,6 +9,7 @@ import { renderCatalog } from './pages/catalog.js';
 import { renderArticle, cleanupArticle } from './pages/article.js';
 import { renderPacks, renderPack } from './pages/packs.js';
 import { renderAuthors, renderAuthor } from './pages/authors.js';
+import { renderProfile } from './pages/profile.js';
 import { renderSearch } from './pages/search.js';
 import { renderBookmarks } from './pages/bookmarks.js';
 import { renderNotFound } from './pages/notFound.js';
@@ -36,6 +37,7 @@ function resolvePage(route) {
   if (route.parts[0] === 'packs') return renderPack(route);
   if (route.path === '/authors') return renderAuthors();
   if (route.parts[0] === 'authors') return renderAuthor(route);
+  if (route.path === '/profile') return renderProfile();
   if (route.path === '/search') return renderSearch(route);
   if (route.path === '/bookmarks') return renderBookmarks();
   return renderNotFound();
@@ -149,6 +151,10 @@ document.addEventListener('keydown', (event) => {
 
 window.addEventListener('artiflex:store', () => {
   refreshBookmarkCounts();
+});
+
+window.addEventListener('artiflex:profile', () => {
+  refreshProfileChrome();
 });
 
 window.addEventListener('artiflex:bookmark', () => {

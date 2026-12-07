@@ -13,8 +13,35 @@ const navItems = [
 ];
 
 const personalItems = [
+  { key: 'profile', label: 'Профиль', href: '#/profile', icon: 'users' },
   { key: 'bookmarks', label: 'Закладки', href: '#/bookmarks', icon: 'bookmark' }
 ];
+
+function profileInitials(name) {
+  return String(name || '')
+    .replace(/\./g, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+}
+
+export function refreshProfileChrome() {
+  const profile = store.profile;
+  document.querySelectorAll('[data-profile-block]').forEach((block) => {
+    const avatar = block.querySelector('[data-profile-avatar]');
+    const name = block.querySelector('[data-profile-name]');
+    const sub = block.querySelector('[data-profile-sub]');
+    if (avatar) {
+      avatar.textContent = profileInitials(profile.name);
+      avatar.style.background = profile.accent;
+    }
+    if (name) name.textContent = profile.name;
+    if (sub) sub.textContent = `@${profile.handle}`;
+  });
+}
 
 function brandBlock(className = 'brand') {
   return h(
@@ -107,17 +134,23 @@ export function renderSidebar() {
     h('span', { class: 'sidebar-note mono-note' }, 'Демо · данные локально')
   );
 
+  const profile = store.profile;
+
   sidebar.append(
     brandBlock('brand sidebar-brand'),
     h(
-      'div',
-      { class: 'sidebar-profile' },
-      h('span', { class: 'profile-avatar' }, 'A'),
+      'a',
+      { class: 'sidebar-profile', href: '#/profile', 'data-nav': 'profile', 'data-profile-block': '' },
+      h(
+        'span',
+        { class: 'profile-avatar', 'data-profile-avatar': '', style: { background: profile.accent } },
+        profileInitials(profile.name)
+      ),
       h(
         'span',
         { class: 'profile-text' },
-        h('strong', {}, 'Локальный профиль'),
-        h('span', {}, 'демо-доступ')
+        h('strong', { 'data-profile-name': '' }, profile.name),
+        h('span', { 'data-profile-sub': '' }, `@${profile.handle}`)
       )
     ),
     search,
@@ -226,8 +259,8 @@ export function renderFooter() {
       footerCol('Форматы', [
         ['Комплекты процесса', '#/packs'],
         ['Авторы', '#/authors'],
-        ['Закладки', '#/bookmarks'],
-        ['Поиск', '#/search']
+        ['Мой профиль', '#/profile'],
+        ['Закладки', '#/bookmarks']
       ]),
       footerCol('Авторам', [
         ['Как опубликовать', '#/authors'],
@@ -291,6 +324,7 @@ export function updateChrome(route) {
   if (route.path.startsWith('/catalog') || route.path.startsWith('/material')) active.add('catalog');
   if (route.path.startsWith('/packs')) active.add('packs');
   if (route.path.startsWith('/authors')) active.add('authors');
+  if (route.path.startsWith('/profile')) active.add('profile');
   if (route.path.startsWith('/bookmarks')) active.add('bookmarks');
   if (route.path.startsWith('/search')) active.add('search');
 

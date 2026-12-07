@@ -1127,11 +1127,22 @@
 }
 
 .m-card-wide {
-  display: block;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
 }
 
 .m-card-wide .m-body {
   padding: 28px 30px;
+  justify-content: center;
+}
+
+.m-card-wide .m-cover {
+  min-height: 100%;
+}
+
+.m-card-wide .m-cover-lock {
+  left: 16px;
+  bottom: 16px;
 }
 
 .m-card-wide .m-title {
@@ -1219,6 +1230,22 @@
 }
 
 @media (max-width: 760px) {
+  .m-card-wide {
+    display: block;
+  }
+
+  .m-card-wide .m-cover {
+    aspect-ratio: 8 / 5;
+    height: auto;
+    min-height: 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .m-card-wide .m-cover .cover-svg {
+    position: static;
+  }
+
   .m-card-wide .m-body {
     padding: 20px;
   }

@@ -114,8 +114,8 @@ function featuredSection() {
   const grid = h(
     'div',
     { class: 'featured-grid' },
-    materialCard(featured[0], { variant: 'wide' }),
-    featured.slice(1).map((m) => materialCard(m))
+    materialCard(featured[0], { variant: 'wide', cover: true }),
+    featured.slice(1).map((m) => materialCard(m, { cover: true }))
   );
 
   return h(

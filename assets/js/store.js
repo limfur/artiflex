@@ -3,21 +3,57 @@ import { storageGet, storageSet } from './utils.js';
 const KEY = 'artiflex:v1';
 const THEME_KEY = 'artiflex:theme';
 
+export const PROFILE_ACCENTS = ['#8b5cf6', '#a78bfa', '#7c3aed', '#9333ea', '#6d28d9'];
+export const PROFILE_COVERS = ['aurora', 'grid', 'rings'];
+
+const defaultProfile = {
+  name: 'Ваш профиль',
+  handle: 'you',
+  role: 'Художник · демо',
+  city: 'Алматы',
+  bio: 'Локальный демо-профиль. Настройте имя, роль и оформление — всё останется в этом браузере.',
+  accent: '#8b5cf6',
+  cover: 'aurora'
+};
+
+function cleanText(value, max, fallback) {
+  if (typeof value !== 'string') return fallback;
+  const text = value.trim().slice(0, max);
+  return text || fallback;
+}
+
+function normalizeProfile(raw) {
+  const profile = { ...defaultProfile };
+  if (!raw || typeof raw !== 'object') return profile;
+  profile.name = cleanText(raw.name, 40, defaultProfile.name);
+  profile.handle = cleanText(raw.handle, 24, defaultProfile.handle)
+    .replace(/^@+/, '')
+    .replace(/[^\p{L}\p{N}_.-]+/gu, '_');
+  profile.role = cleanText(raw.role, 60, defaultProfile.role);
+  profile.city = cleanText(raw.city, 40, defaultProfile.city);
+  profile.bio = cleanText(raw.bio, 240, defaultProfile.bio);
+  profile.accent = PROFILE_ACCENTS.includes(raw.accent) ? raw.accent : defaultProfile.accent;
+  profile.cover = PROFILE_COVERS.includes(raw.cover) ? raw.cover : defaultProfile.cover;
+  return profile;
+}
+
 const defaults = {
   bookmarks: [],
   unlocked: [],
   checklists: {},
-  recents: []
+  recents: [],
+  profile: normalizeProfile(null)
 };
 
 function read() {
   const raw = storageGet(KEY, null);
-  if (!raw || typeof raw !== 'object') return { ...defaults };
+  if (!raw || typeof raw !== 'object') return { ...defaults, profile: { ...defaults.profile } };
   return {
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks.filter((x) => typeof x === 'string') : [],
     unlocked: Array.isArray(raw.unlocked) ? raw.unlocked.filter((x) => typeof x === 'string') : [],
     checklists: raw.checklists && typeof raw.checklists === 'object' ? raw.checklists : {},
-    recents: Array.isArray(raw.recents) ? raw.recents.filter((x) => typeof x === 'string').slice(0, 6) : []
+    recents: Array.isArray(raw.recents) ? raw.recents.filter((x) => typeof x === 'string').slice(0, 6) : [],
+    profile: normalizeProfile(raw.profile)
   };
 }
 
@@ -29,6 +65,16 @@ function persist() {
 }
 
 export const store = {
+  get profile() {
+    return { ...state.profile };
+  },
+  updateProfile(patch) {
+    state.profile = normalizeProfile({ ...state.profile, ...patch });
+    persist();
+    window.dispatchEvent(new CustomEvent('artiflex:profile', { detail: { ...state.profile } }));
+    return { ...state.profile };
+  },
+
   get bookmarks() {
     return state.bookmarks.slice();
   },

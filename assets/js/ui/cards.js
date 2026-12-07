@@ -1,6 +1,6 @@
 import { h, formatPrice, plural, highlightNode } from '../utils.js';
 import { icon } from '../icons.js';
-import { avatarSvg } from '../art.js';
+import { avatarSvg, materialCoverSvg } from '../art.js';
 import { authorById, authorMaterials, packs, packMaterials, topicById } from '../data.js';
 import { store } from '../store.js';
 import { showToast } from './toast.js';
@@ -122,6 +122,19 @@ export function materialCard(material, opts = {}) {
     meta,
     foot
   );
+
+  if (opts.cover) {
+    card.appendChild(
+      h(
+        'div',
+        { class: 'm-cover' },
+        h('span', { class: 'm-cover-art', html: materialCoverSvg(material, topic) }),
+        material.locked && !unlocked
+          ? h('span', { class: 'm-cover-lock', title: 'Платный материал' }, icon('lock', { size: 13 }))
+          : null
+      )
+    );
+  }
 
   card.append(body, bookmarkButton(material));
   return card;
