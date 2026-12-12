@@ -117,9 +117,9 @@ export function renderSidebar() {
 
   const publish = h(
     'a',
-    { class: 'sidebar-cta', href: '#/authors' },
-    icon('plus', { size: 16 }),
-    'Стать автором'
+    { class: 'sidebar-cta', href: '#/studio', 'data-nav': 'studio' },
+    icon('pencil', { size: 16 }),
+    'Создать материал'
   );
 
   const foot = h(
@@ -223,7 +223,7 @@ export function renderHeader() {
       h(
         'div',
         { class: 'mobile-menu-footer' },
-        h('a', { class: 'btn btn-primary btn-sm', href: '#/authors' }, 'Стать автором'),
+        h('a', { class: 'btn btn-primary btn-sm', href: '#/studio' }, 'Создать материал'),
         themeButton()
       )
     )
@@ -263,7 +263,7 @@ export function renderFooter() {
         ['Закладки', '#/bookmarks']
       ]),
       footerCol('Авторам', [
-        ['Как опубликовать', '#/authors'],
+        ['Студия материала', '#/studio'],
         ['Как продавать', '#/packs'],
         ['Обновления', '#/material/cmyk-bleed'],
         ['Написать нам', 'mailto:hello@artiflex.example']
@@ -323,8 +323,10 @@ export function updateChrome(route) {
   if (route.path === '/') active.add('home');
   if (route.path.startsWith('/catalog') || route.path.startsWith('/material')) active.add('catalog');
   if (route.path.startsWith('/packs')) active.add('packs');
+  if (route.path.startsWith('/pack/')) active.add('profile');
   if (route.path.startsWith('/authors')) active.add('authors');
   if (route.path.startsWith('/profile')) active.add('profile');
+  if (route.path.startsWith('/studio') || route.path.startsWith('/draft/')) active.add('studio');
   if (route.path.startsWith('/bookmarks')) active.add('bookmarks');
   if (route.path.startsWith('/search')) active.add('search');
 

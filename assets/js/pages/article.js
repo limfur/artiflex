@@ -1,5 +1,6 @@
 import {
   h,
+  clear,
   formatDate,
   formatPrice,
   copyText,
@@ -13,6 +14,7 @@ import { store } from '../store.js';
 import { lockBadge, bookmarkButton } from '../ui/cards.js';
 import { openPaywall } from '../ui/overlay.js';
 import { showToast } from '../ui/toast.js';
+import { initAnnotations } from '../annotations.js';
 
 let cleanup = null;
 
@@ -52,9 +54,11 @@ export function renderArticle(route) {
 
   const container = h('div', { class: 'container' });
 
+  const packControl = createPackControl(material);
   const actions = h(
     'div',
     { class: 'article-actions' },
+    packControl.button,
     bookmarkButton(material, { size: 17 }),
     h(
       'button',
@@ -167,7 +171,12 @@ export function renderArticle(route) {
 
   page.appendChild(container);
   const setup = initArticleBehavior(page, material);
-  cleanup = setup;
+  const annotationCleanup = initAnnotations(page, material);
+  cleanup = () => {
+    setup();
+    annotationCleanup();
+    packControl.destroy();
+  };
   return page;
 }
 
@@ -398,38 +407,37 @@ function sidebar(material, topic, author, unlocked) {
 function renderBlocks(material) {
   const unlocked = !material.locked || store.isUnlocked(material.id);
   const previewLimit = 4;
-  const blocks = unlocked ? material.blocks : material.blocks.slice(0, previewLimit);
+  const limit = unlocked ? material.blocks.length : previewLimit;
   const wrapper = h('div', { class: 'prose' });
   let checklistIndex = 0;
-  let blockIndex = 0;
 
-  blocks.forEach((block) => {
-    blockIndex += 1;
+  material.blocks.slice(0, limit).forEach((block, blockIndex) => {
     if (block.type === 'h2' && block.id === 'sources') return;
+    const annotate = { 'data-annot-block': String(blockIndex) };
     switch (block.type) {
       case 'lead':
-        wrapper.appendChild(h('p', { class: 'prose-lead' }, block.text));
+        wrapper.appendChild(h('p', { class: 'prose-lead', ...annotate }, block.text));
         break;
       case 'h2':
-        wrapper.appendChild(h('h2', { id: block.id }, block.text));
+        wrapper.appendChild(h('h2', { id: block.id, ...annotate }, block.text));
         break;
       case 'h3':
-        wrapper.appendChild(h('h3', { id: block.id }, block.text));
+        wrapper.appendChild(h('h3', { id: block.id, ...annotate }, block.text));
         break;
       case 'p':
-        wrapper.appendChild(h('p', {}, block.text));
+        wrapper.appendChild(h('p', annotate, block.text));
         break;
       case 'quote':
-        wrapper.appendChild(h('blockquote', {}, h('p', {}, block.text), block.cite ? h('cite', {}, block.cite) : null));
+        wrapper.appendChild(h('blockquote', annotate, h('p', {}, block.text), block.cite ? h('cite', {}, block.cite) : null));
         break;
       case 'callout':
-        wrapper.appendChild(renderCallout(block));
+        wrapper.appendChild(renderCallout(block, annotate));
         break;
       case 'table':
         wrapper.appendChild(renderTable(block));
         break;
       case 'formula':
-        wrapper.appendChild(renderFormula(block));
+        wrapper.appendChild(renderFormula(block, annotate));
         break;
       case 'figure':
         wrapper.appendChild(renderFigure(block));
@@ -455,14 +463,14 @@ function renderBlocks(material) {
   return wrapper;
 }
 
-function renderCallout(block) {
+function renderCallout(block, annotate) {
   const tone = block.tone || 'note';
   const iconName = tone === 'warn' ? 'alert-triangle' : tone === 'tip' ? 'sparkles' : 'info';
   return h(
     'div',
     { class: `callout callout-${tone}` },
     h('span', { class: 'callout-icon' }, icon(iconName, { size: 18 })),
-    h('div', {}, block.title ? h('strong', {}, block.title) : null, h('p', {}, block.text))
+    h('div', {}, block.title ? h('strong', {}, block.title) : null, h('p', annotate || {}, block.text))
   );
 }
 
@@ -488,7 +496,7 @@ function renderTable(block) {
   );
 }
 
-function renderFormula(block) {
+function renderFormula(block, annotate) {
   const codeText = block.expression;
   return h(
     'div',
@@ -512,7 +520,7 @@ function renderFormula(block) {
       )
     ),
     h('code', { class: 'formula-expression' }, codeText),
-    block.note ? h('p', { class: 'formula-note' }, block.note) : null
+    block.note ? h('p', { class: 'formula-note', ...(annotate || {}) }, block.note) : null
   );
 }
 
@@ -796,6 +804,166 @@ function scrollToHeading(id) {
   if (!el) return;
   const top = el.getBoundingClientRect().top + window.scrollY - 92;
   window.scrollTo({ top, behavior: 'smooth' });
+}
+
+function createPackControl(material) {
+  const button = h(
+    'button',
+    {
+      class: 'icon-btn',
+      type: 'button',
+      'aria-label': 'Добавить в пак',
+      title: 'Добавить в пак'
+    },
+    icon('folder-plus', { size: 17 })
+  );
+  const pop = h('div', { class: 'pack-pop', hidden: '', role: 'dialog', 'aria-label': 'Добавить в пак' });
+  document.body.appendChild(pop);
+  let open = false;
+
+  const close = () => {
+    open = false;
+    pop.hidden = true;
+    button.classList.remove('is-active');
+    button.setAttribute('aria-expanded', 'false');
+  };
+
+  const position = () => {
+    const rect = button.getBoundingClientRect();
+    const width = pop.offsetWidth || 320;
+    const height = pop.offsetHeight || 240;
+    let left = rect.right - width;
+    left = Math.max(12, Math.min(left, window.innerWidth - width - 12));
+    let top = rect.bottom + 8;
+    if (top + height > window.innerHeight - 12) top = rect.top - height - 8;
+    top = Math.max(12, Math.min(top, window.innerHeight - height - 12));
+    pop.style.left = `${Math.round(left)}px`;
+    pop.style.top = `${Math.round(top)}px`;
+  };
+
+  function paint() {
+    clear(pop);
+    const input = h('input', {
+      class: 'pack-pop-input',
+      type: 'text',
+      maxlength: '40',
+      placeholder: 'Название нового пака',
+      'aria-label': 'Название нового пака'
+    });
+    const packs = store.packs;
+    const list = h('div', { class: 'pack-pop-list' });
+    if (!packs.length) {
+      list.appendChild(
+        h('p', { class: 'pack-pop-empty' }, 'Паков пока нет. Создайте первый — материал сразу попадёт в него.')
+      );
+    } else {
+      packs.forEach((pack) => {
+        const has = pack.ids.includes(material.id);
+        const checkbox = h('input', { type: 'checkbox', class: 'pack-choice-input' });
+        checkbox.checked = has;
+        const row = h(
+          'label',
+          { class: `pack-choice${has ? ' is-checked' : ''}` },
+          checkbox,
+          h('span', { class: 'pack-choice-box' }, icon('check', { size: 12 })),
+          h(
+            'span',
+            { class: 'pack-choice-text' },
+            h('strong', {}, pack.name),
+            h('span', {}, `${pack.ids.length} ${plural(pack.ids.length, ['материал', 'материала', 'материалов'])}`)
+          )
+        );
+        checkbox.addEventListener('change', () => {
+          const on = store.togglePackMaterial(pack.id, material.id);
+          row.classList.toggle('is-checked', on);
+          row.querySelector('.pack-choice-text span').textContent = `${store.packById(pack.id).ids.length} ${plural(
+            store.packById(pack.id).ids.length,
+            ['материал', 'материала', 'материалов']
+          )}`;
+          showToast(on ? `Добавлено в «${pack.name}»` : `Убрано из «${pack.name}»`, {
+            tone: on ? 'success' : 'default'
+          });
+        });
+        list.appendChild(row);
+      });
+    }
+
+    const form = h(
+      'form',
+      { class: 'pack-pop-create' },
+      input,
+      h('button', { class: 'btn btn-secondary btn-sm', type: 'submit' }, icon('plus', { size: 14 }), 'Создать')
+    );
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const name = input.value.trim() || 'Новый пак';
+      const pack = store.createPack(name, [material.id]);
+      input.value = '';
+      showToast(`Пак «${pack.name}» создан`, { tone: 'success' });
+      paint();
+      position();
+    });
+
+    pop.append(
+      h(
+        'div',
+        { class: 'pack-pop-head' },
+        h(
+          'div',
+          {},
+          h('span', { class: 'kicker' }, 'Личные паки'),
+          h('h3', {}, 'Добавить в пак')
+        ),
+        h(
+          'button',
+          { class: 'icon-btn', type: 'button', 'aria-label': 'Закрыть', onclick: close },
+          icon('x', { size: 16 })
+        )
+      ),
+      h('p', { class: 'pack-pop-note' }, 'Разложите материалы по пакам — они видны только вам и хранятся в браузере.'),
+      list,
+      form
+    );
+  }
+
+  const openPop = () => {
+    paint();
+    pop.hidden = false;
+    open = true;
+    button.classList.add('is-active');
+    button.setAttribute('aria-expanded', 'true');
+    position();
+  };
+
+  button.addEventListener('click', () => {
+    if (open) close();
+    else openPop();
+  });
+
+  const onPointerDown = (event) => {
+    if (!open) return;
+    if (pop.contains(event.target) || button.contains(event.target)) return;
+    close();
+  };
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape' && open) close();
+  };
+  const onScroll = () => {
+    if (open) close();
+  };
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('keydown', onKeyDown);
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  return {
+    button,
+    destroy() {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll);
+      pop.remove();
+    }
+  };
 }
 
 function initArticleBehavior(page, material) {

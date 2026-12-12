@@ -1,9 +1,10 @@
-import { h, plural, setMeta } from '../utils.js';
+import { h, plural, setMeta, formatDate } from '../utils.js';
 import { icon } from '../icons.js';
-import { avatarSvg } from '../art.js';
+import { avatarSvg, materialCoverSvg } from '../art.js';
 import { store, PROFILE_ACCENTS, PROFILE_COVERS } from '../store.js';
-import { materials, materialById } from '../data.js';
+import { materials, materialById, topicById } from '../data.js';
 import { materialCard, emptyState } from '../ui/cards.js';
+import { FONT_LABELS } from '../ui/blocks.js';
 import { showToast } from '../ui/toast.js';
 
 const accentNames = {
@@ -40,13 +41,27 @@ export function renderProfile() {
     })
     .filter(Boolean);
   const checkedTotal = progress.reduce((sum, item) => sum + item.done, 0);
+  const myPacks = store.packs;
+  const drafts = store.drafts;
 
   const page = h('div', { class: 'page page-profile' });
   const container = h('div', { class: 'container' });
 
-  const hero = profileHero(profile, { saved: saved.length, unlocked: unlocked.length, checked: checkedTotal });
+  const hero = profileHero(profile, {
+    saved: saved.length,
+    unlocked: unlocked.length,
+    checked: checkedTotal,
+    packs: myPacks.length,
+    notes: store.annotationsCount()
+  });
   const editor = profileEditor(profile);
   container.append(hero, editor);
+
+  container.appendChild(packsSection(myPacks));
+
+  if (drafts.length) {
+    container.appendChild(draftsSection(drafts));
+  }
 
   if (saved.length) {
     container.appendChild(
@@ -119,12 +134,12 @@ export function renderProfile() {
     );
   }
 
-  if (!saved.length && !progress.length && !unlocked.length) {
+  if (!saved.length && !progress.length && !unlocked.length && !drafts.length && !myPacks.length) {
     container.appendChild(
       emptyState({
         icon: 'bookmark',
         title: 'Профиль пока пустой',
-        text: 'Сохраняйте материалы в закладки и отмечайте пункты чек-листов — прогресс появится здесь. Аккаунт не нужен.',
+        text: 'Сохраняйте материалы, собирайте паки, размечайте статьи и создавайте свои материалы в студии. Аккаунт не нужен.',
         action: { href: '#/catalog', label: 'Открыть каталог' }
       })
     );
@@ -171,13 +186,16 @@ function profileHero(profile, stats) {
         'div',
         { class: 'profile-actions' },
         h('button', { class: 'btn btn-primary', type: 'button', 'data-profile-edit': '' }, icon('pencil', { size: 15 }), 'Редактировать'),
-        h('a', { class: 'btn btn-secondary', href: '#/authors' }, 'Профили авторов', icon('arrow-right', { size: 15 }))
+        h('a', { class: 'btn btn-secondary', href: '#/studio' }, icon('layout', { size: 15 }), 'Студия'),
+        h('a', { class: 'btn btn-ghost', href: '#/authors' }, 'Профили авторов', icon('arrow-right', { size: 15 }))
       )
     ),
     h(
       'div',
       { class: 'profile-stats' },
       stat(stats.saved, plural(stats.saved, ['закладка', 'закладки', 'закладок'])),
+      stat(stats.packs, plural(stats.packs, ['пак', 'пака', 'паков'])),
+      stat(stats.notes, plural(stats.notes, ['заметка', 'заметки', 'заметок'])),
       stat(stats.unlocked, plural(stats.unlocked, ['доступ', 'доступа', 'доступов'])),
       stat(stats.checked, plural(stats.checked, ['пункт отмечен', 'пункта отмечено', 'пунктов отмечено']))
     )
@@ -330,5 +348,156 @@ function sectionHead(kicker, title, link) {
     { class: 'section-head section-head-tight' },
     h('div', {}, h('span', { class: 'kicker' }, kicker), h('h2', {}, title)),
     link ? h('a', { class: 'section-link', href: link.href }, link.label, icon('arrow-right', { size: 16 })) : null
+  );
+}
+
+function refreshProfile() {
+  const y = window.scrollY;
+  window.dispatchEvent(new Event('artiflex:navigate'));
+  requestAnimationFrame(() => window.scrollTo(0, y));
+}
+
+function packsSection(packs) {
+  const input = h('input', {
+    class: 'pack-create-input',
+    type: 'text',
+    maxlength: '40',
+    placeholder: 'Например: «Печать», «Клиенты», «Мерч»',
+    'aria-label': 'Название пака'
+  });
+  const form = h(
+    'form',
+    { class: 'pack-create', hidden: '' },
+    input,
+    h('button', { class: 'btn btn-primary btn-sm', type: 'submit' }, icon('plus', { size: 14 }), 'Создать'),
+    h(
+      'button',
+      {
+        class: 'btn btn-ghost btn-sm',
+        type: 'button',
+        onclick: () => {
+          form.hidden = true;
+          input.value = '';
+        }
+      },
+      'Отмена'
+    )
+  );
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const pack = store.createPack(input.value.trim() || 'Новый пак');
+    showToast(`Пак «${pack.name}» создан`, { tone: 'success' });
+    refreshProfile();
+  });
+
+  const showForm = () => {
+    form.hidden = false;
+    input.focus();
+  };
+
+  const section = h(
+    'section',
+    { class: 'profile-section profile-packs' },
+    h(
+      'div',
+      { class: 'section-head section-head-tight' },
+      h('div', {}, h('span', { class: 'kicker' }, 'Подборки'), h('h2', {}, 'Мои паки')),
+      h(
+        'div',
+        { class: 'section-actions' },
+        h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: showForm }, icon('plus', { size: 14 }), 'Создать пак'),
+        h('a', { class: 'section-link', href: '#/catalog' }, 'Материалы', icon('arrow-right', { size: 16 }))
+      )
+    ),
+    form
+  );
+
+  if (packs.length) {
+    section.appendChild(h('div', { class: 'pack-mini-grid' }, packs.map((pack) => packMiniCard(pack))));
+  } else {
+    section.appendChild(
+      h(
+        'div',
+        { class: 'pack-empty' },
+        h('span', { class: 'pack-empty-icon' }, icon('folder-plus', { size: 22 })),
+        h(
+          'div',
+          { class: 'pack-empty-text' },
+          h('strong', {}, 'Паков пока нет'),
+          h('p', {}, 'Соберите купленные материалы в подборки: «Печать», «Клиенты», «Мерч». Название можно менять.')
+        ),
+        h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: showForm }, 'Создать первый пак')
+      )
+    );
+  }
+
+  return section;
+}
+
+function packMiniCard(pack) {
+  const list = pack.ids.map(materialById).filter(Boolean);
+  return h(
+    'a',
+    { class: 'pack-mini', href: `#/pack/${pack.id}` },
+    h(
+      'div',
+      { class: 'pack-mini-top' },
+      h('strong', {}, pack.name),
+      h('span', { class: 'mono-note' }, `${list.length} ${plural(list.length, ['материал', 'материала', 'материалов'])}`)
+    ),
+    h(
+      'div',
+      { class: 'pack-mini-covers' },
+      list.length
+        ? list.slice(0, 3).map((material) =>
+            h('span', { class: 'pack-mini-cover', html: materialCoverSvg(material, topicById(material.topic)) })
+          )
+        : h('span', { class: 'pack-mini-empty' }, icon('package', { size: 22 }))
+    ),
+    h(
+      'p',
+      { class: 'pack-mini-titles' },
+      list.length ? list.slice(0, 3).map((material) => material.title).join(' · ') : 'Пусто — добавьте материалы из статьи или каталога'
+    ),
+    h('span', { class: 'pack-mini-open' }, 'Открыть пак', icon('arrow-right', { size: 14 }))
+  );
+}
+
+function draftsSection(drafts) {
+  return h(
+    'section',
+    { class: 'profile-section' },
+    sectionHead('Студия', 'Мои материалы', { href: '#/studio', label: 'Открыть студию' }),
+    h('div', { class: 'draft-grid' }, drafts.map((draft) => draftCard(draft)))
+  );
+}
+
+function draftCard(draft) {
+  const topic = topicById(draft.topic);
+  return h(
+    'a',
+    { class: 'draft-card', href: `#/studio?id=${draft.id}` },
+    h(
+      'div',
+      {
+        class: 'draft-card-cover',
+        style: { background: `linear-gradient(135deg, ${draft.accent}, color-mix(in srgb, ${draft.accent} 18%, #101014))` }
+      },
+      h('span', { class: 'draft-card-status mono-note' }, draft.status === 'published' ? 'Опубликован' : 'Черновик'),
+      h('span', { class: 'draft-card-font mono-note' }, FONT_LABELS[draft.font] || draft.font)
+    ),
+    h(
+      'div',
+      { class: 'draft-card-body' },
+      h('span', { class: 'm-topic' }, topic ? topic.name : 'Материал'),
+      h('h3', {}, draft.title),
+      h('p', {}, draft.subtitle || 'Без подзаголовка'),
+      h(
+        'div',
+        { class: 'draft-card-foot' },
+        h('span', {}, `${draft.blocks.length} ${plural(draft.blocks.length, ['блок', 'блока', 'блоков'])}`),
+        h('span', {}, formatDate(new Date(draft.updatedAt).toISOString(), { short: true }))
+      )
+    )
   );
 }
