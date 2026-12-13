@@ -2,11 +2,11 @@ import {
   h,
   clear,
   formatDate,
-  formatPrice,
   copyText,
   setMeta,
   plural
 } from '../utils.js';
+import { formatMoney } from '../money.js';
 import { icon } from '../icons.js';
 import { avatarSvg } from '../art.js';
 import { materialById, topicById, authorById, authorMaterials, packs } from '../data.js';
@@ -381,7 +381,7 @@ function sidebar(material, topic, author, unlocked) {
         'div',
         { class: 'aside-card purchase-card' },
         h('span', { class: 'aside-label mono-note' }, 'Доступ'),
-        h('span', { class: 'purchase-price' }, formatPrice(material.price, material.currency)),
+        h('span', { class: 'purchase-price' }, formatMoney(material.price)),
         h('span', { class: 'purchase-note' }, 'Единый доступ, без подписки'),
         h(
           'button',
@@ -737,7 +737,7 @@ function paywallCard(material) {
       h(
         'button',
         { class: 'btn btn-primary', type: 'button', onclick: () => openPaywall(material) },
-        `Открыть доступ · ${formatPrice(material.price, material.currency)}`
+        `Открыть доступ · ${formatMoney(material.price)}`
       ),
       h('span', { class: 'paywall-note' }, 'Единый доступ. Без подписки. Демо: оплата не подключена.')
     )

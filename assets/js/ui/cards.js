@@ -1,4 +1,5 @@
-import { h, formatPrice, plural, highlightNode } from '../utils.js';
+import { h, plural, highlightNode } from '../utils.js';
+import { formatMoney } from '../money.js';
 import { icon } from '../icons.js';
 import { avatarSvg, materialCoverSvg } from '../art.js';
 import { authorById, authorMaterials, packs, packMaterials, topicById } from '../data.js';
@@ -58,7 +59,7 @@ export function materialCard(material, opts = {}) {
   const priceLabel = material.locked
     ? unlocked
       ? 'Доступ открыт'
-      : formatPrice(material.price, material.currency)
+      : formatMoney(material.price)
     : 'Бесплатно';
 
   const card = h('article', { class: `m-card${wide ? ' m-card-wide' : ''}`, 'data-material-id': material.id });
@@ -173,7 +174,7 @@ export function searchResult(material, query) {
       h(
         'span',
         { class: 'm-price' },
-        material.locked && !store.isUnlocked(material.id) ? formatPrice(material.price, material.currency) : material.locked ? 'Открыто' : 'Бесплатно'
+        material.locked && !store.isUnlocked(material.id) ? formatMoney(material.price) : material.locked ? 'Открыто' : 'Бесплатно'
       ),
       bookmarkButton(material)
     )
@@ -252,8 +253,8 @@ export function packCard(pack) {
         h(
           'div',
           { class: 'pack-price' },
-          h('span', { class: 'price-old' }, formatPrice(pack.oldPrice, '₸')),
-          h('strong', {}, formatPrice(pack.price, '₸'))
+          h('span', { class: 'price-old' }, formatMoney(pack.oldPrice)),
+          h('strong', {}, formatMoney(pack.price))
         ),
         h('span', { class: 'btn btn-primary btn-sm' }, 'Смотреть', icon('arrow-right', { size: 15 }))
       )

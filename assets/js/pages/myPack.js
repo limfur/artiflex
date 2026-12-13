@@ -1,4 +1,5 @@
-import { h, clear, setMeta, plural, normalize, formatPrice } from '../utils.js';
+import { h, clear, setMeta, plural, normalize } from '../utils.js';
+import { formatMoney } from '../money.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { materials, materialById, topicById } from '../data.js';
@@ -132,7 +133,7 @@ export function renderMyPack(route) {
         h(
           'span',
           { class: 'pack-choice-price mono-note' },
-          material.locked ? formatPrice(material.price, material.currency) : 'Бесплатно'
+          material.locked ? formatMoney(material.price) : 'Бесплатно'
         )
       );
       checkbox.addEventListener('change', () => {

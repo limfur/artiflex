@@ -2,14 +2,16 @@ import { h, clear, setMeta, plural, formatDate } from '../utils.js';
 import { icon } from '../icons.js';
 import { store, DRAFT_FONTS, DRAFT_ACCENTS } from '../store.js';
 import { topics, topicById } from '../data.js';
+import { formatMoneyFrom } from '../money.js';
 import { showToast } from '../ui/toast.js';
-import { renderDraftContent, applyDraftTheme, FONT_LABELS } from '../ui/blocks.js';
+import { renderDraftContent, applyDraftTheme, safeImageSrc, FONT_LABELS } from '../ui/blocks.js';
 
 const BLOCK_META = {
   text: { label: 'Текст', icon: 'file-text' },
   heading: { label: 'Заголовок', icon: 'type' },
   quote: { label: 'Цитата', icon: 'quote' },
   callout: { label: 'Врезка', icon: 'info' },
+  image: { label: 'Картинка', icon: 'image' },
   stats: { label: 'Статистика', icon: 'bar-chart' },
   chart: { label: 'Диаграмма', icon: 'bar-chart' },
   mindmap: { label: 'Майндмап', icon: 'git-branch' },
@@ -18,10 +20,44 @@ const BLOCK_META = {
   checklist: { label: 'Чек-лист', icon: 'circle-check' }
 };
 
-const TYPE_ORDER = ['heading', 'text', 'quote', 'callout', 'stats', 'chart', 'mindmap', 'flow', 'sticker', 'checklist'];
+const TYPE_ORDER = ['heading', 'text', 'quote', 'callout', 'image', 'stats', 'chart', 'mindmap', 'flow', 'sticker', 'checklist'];
 
 function makeUid() {
   return `b-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('image'));
+    image.src = src;
+  });
+}
+
+async function prepareImage(file) {
+  if (!file.type.startsWith('image/')) throw new Error('type');
+  if (file.size > 8 * 1024 * 1024) throw new Error('size');
+  const dataUrl = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error('read'));
+    reader.readAsDataURL(file);
+  });
+  const image = await loadImage(dataUrl);
+  const draw = (width, quality) => {
+    const scale = Math.min(1, width / image.width);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext('2d');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/webp', quality);
+  };
+  let result = draw(1400, 0.84);
+  if (result.length > 900000) result = draw(1100, 0.74);
+  if (result.length > 950000) throw new Error('heavy');
+  return result;
 }
 
 function newBlock(type) {
@@ -35,6 +71,8 @@ function newBlock(type) {
       return { ...base, text: '', cite: '' };
     case 'callout':
       return { ...base, title: 'Важно', text: '', tone: 'note' };
+    case 'image':
+      return { ...base, src: '', alt: '', caption: '', fit: 'wide' };
     case 'stats':
       return { ...base, items: [{ value: '92%', label: 'Показатель' }] };
     case 'chart':
@@ -93,7 +131,7 @@ function renderList() {
         h(
           'p',
           { class: 'page-lead' },
-          'Текст, врезки, майндмапы, диаграммы, статистика и стикеры. Выберите шрифт и цвет — материал соберётся в один документ.'
+          'Текст, врезки, картинки, майндмапы, диаграммы, статистика и стикеры. Выберите шрифт, цвет и условия доступа.'
         )
       ),
       h('button', { class: 'btn btn-primary btn-lg', type: 'button', onclick: create }, icon('plus', { size: 17 }), 'Новый материал')
@@ -208,6 +246,14 @@ function renderEditor(initialDraft) {
         h('span', { class: 'studio-surface-topic' }, topic ? topic.name : 'Материал'),
         h('h1', { class: 'studio-surface-title' }, draft.title || 'Без названия'),
         draft.subtitle ? h('p', { class: 'studio-surface-sub' }, draft.subtitle) : null,
+        draft.paywall.freeBlocks > 0 && draft.paywall.price > 0
+          ? h(
+              'div',
+              { class: 'studio-preview-paywall' },
+              icon('lock', { size: 13 }),
+              `после ${draft.paywall.freeBlocks} ${plural(draft.paywall.freeBlocks, ['блока', 'блоков', 'блоков'])} · ${formatMoneyFrom(draft.paywall.price, 'RUB')}`
+            )
+          : null,
         renderDraftContent(draft)
       )
     );
@@ -306,6 +352,48 @@ function renderEditor(initialDraft) {
     });
     accentRow.appendChild(button);
   });
+
+  const paywallFree = h('input', {
+    class: 'studio-input',
+    type: 'number',
+    min: '0',
+    max: '60',
+    step: '1',
+    value: String(draft.paywall.freeBlocks || 0),
+    'aria-label': 'Сколько блоков открыто бесплатно'
+  });
+  const paywallPrice = h('input', {
+    class: 'studio-input',
+    type: 'number',
+    min: '0',
+    max: '1000000',
+    step: '10',
+    value: String(draft.paywall.price || 0),
+    'aria-label': 'Цена закрытой части в рублях'
+  });
+  const paywallHint = h('p', { class: 'studio-paywall-hint' });
+
+  function paintPaywallHint() {
+    const { freeBlocks, price } = draft.paywall;
+    if (freeBlocks > 0 && price > 0) {
+      paywallHint.textContent = `Бесплатно ${freeBlocks} ${plural(freeBlocks, ['блок', 'блока', 'блоков'])}, остальное — ${formatMoneyFrom(price, 'RUB')}.`;
+    } else {
+      paywallHint.textContent = 'Сейчас материал полностью бесплатный. Укажите цену и число бесплатных блоков, чтобы включить пейволл.';
+    }
+  }
+
+  function syncPaywall() {
+    draft.paywall = {
+      freeBlocks: Math.max(0, Math.min(60, Math.floor(Number(paywallFree.value) || 0))),
+      price: Math.max(0, Math.min(1000000, Math.floor(Number(paywallPrice.value) || 0)))
+    };
+    paintPaywallHint();
+    commit();
+  }
+
+  paywallFree.addEventListener('input', syncPaywall);
+  paywallPrice.addEventListener('input', syncPaywall);
+  paintPaywallHint();
 
   const blockList = h('div', { class: 'studio-blocks' });
   const blockCount = h('span', { class: 'mono-note' });
@@ -547,6 +635,82 @@ function renderEditor(initialDraft) {
           )
         );
         break;
+      case 'image': {
+        const urlValue = /^data:/i.test(block.src) ? '' : block.src;
+        const urlInput = textInput(
+          urlValue,
+          /^data:/i.test(block.src) ? 'Файл загружен — можно заменить ссылкой' : 'https://example.com/image.jpg',
+          (value) => {
+            block.src = value;
+            commit();
+          },
+          { maxlength: '1000000' }
+        );
+        const fileInput = h('input', { class: 'sr-only', type: 'file', accept: 'image/*' });
+        const pick = h(
+          'label',
+          { class: 'btn btn-secondary btn-sm studio-image-pick' },
+          icon('image', { size: 15 }),
+          'Загрузить файл',
+          fileInput
+        );
+        const status = h(
+          'span',
+          { class: 'studio-image-status mono-note' },
+          block.src ? 'картинка добавлена' : 'PNG, JPG или WebP до 8 МБ'
+        );
+        const preview = safeImageSrc(block.src)
+          ? h('img', { class: 'studio-image-preview', src: safeImageSrc(block.src), alt: '' })
+          : null;
+        fileInput.addEventListener('change', async () => {
+          const file = fileInput.files && fileInput.files[0];
+          if (!file) return;
+          status.textContent = 'Сжимаю…';
+          try {
+            const data = await prepareImage(file);
+            block.src = data;
+            block.alt = block.alt || file.name.replace(/\.[^.]+$/, '');
+            persist();
+            paintBlocks();
+            schedulePreview();
+            showToast('Картинка добавлена', { tone: 'success' });
+          } catch {
+            status.textContent = 'Не получилось: нужен файл до 8 МБ';
+            showToast('Картинка слишком большая или повреждена', { tone: 'warn' });
+          }
+        });
+        const fit = h(
+          'select',
+          { class: 'studio-select' },
+          h('option', { value: 'wide' }, 'Широкая, 16:9'),
+          h('option', { value: 'natural' }, 'По натуральной ширине')
+        );
+        fit.value = block.fit || 'wide';
+        fit.addEventListener('change', () => {
+          block.fit = fit.value;
+          commit();
+        });
+        wrap.append(
+          field('Ссылка на картинку', urlInput, true),
+          h('div', { class: 'studio-image-row' }, pick, status, preview),
+          field(
+            'Подпись',
+            textInput(block.caption, 'Что на картинке', (value) => {
+              block.caption = value;
+              commit();
+            }, { maxlength: '160' })
+          ),
+          field(
+            'Alt-текст',
+            textInput(block.alt, 'Описание для доступности', (value) => {
+              block.alt = value;
+              commit();
+            }, { maxlength: '140' })
+          ),
+          field('Кадрирование', fit)
+        );
+        break;
+      }
       case 'stats':
         wrap.appendChild(
           field(
@@ -813,6 +977,28 @@ function renderEditor(initialDraft) {
               h('span', { class: 'studio-field-label' }, 'Акцент'),
               accentRow
             )
+          ),
+          h(
+            'div',
+            { class: 'studio-paywall' },
+            h(
+              'div',
+              { class: 'studio-paywall-head' },
+              h('span', { class: 'studio-paywall-icon' }, icon('lock', { size: 15 })),
+              h(
+                'div',
+                {},
+                h('strong', {}, 'Доступ и цена'),
+                h('span', {}, 'Настройте, сколько блоков читатель видит бесплатно.')
+              )
+            ),
+            h(
+              'div',
+              { class: 'studio-paywall-grid' },
+              field('Цена, ₽', paywallPrice),
+              field('Бесплатно до блока', paywallFree)
+            ),
+            paywallHint
           )
         ),
         h(

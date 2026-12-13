@@ -116,11 +116,6 @@ export function formatDate(iso, opts = {}) {
   return fmt.format(d).replace(/\.$/, '');
 }
 
-export function formatPrice(value, currency = '₸') {
-  if (!value) return 'Бесплатно';
-  return `${Number(value).toLocaleString('ru-RU').replace(/\s/g, '\u00A0')}\u00A0${currency}`;
-}
-
 export function clearNode(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
 }

@@ -13,6 +13,7 @@ export const DRAFT_BLOCK_TYPES = [
   'heading',
   'quote',
   'callout',
+  'image',
   'stats',
   'chart',
   'mindmap',
@@ -20,6 +21,33 @@ export const DRAFT_BLOCK_TYPES = [
   'sticker',
   'checklist'
 ];
+
+const CURRENCY_CODES = ['RUB', 'KZT', 'USD', 'EUR'];
+const SETTING_LEVELS = ['База', 'Средний', 'Профи'];
+const TOPIC_IDS = ['print', 'money', 'software', 'craft', 'practice'];
+
+const defaultSettings = {
+  onboarded: false,
+  registered: false,
+  tutorialDone: false,
+  currency: 'RUB',
+  topics: [],
+  level: ''
+};
+
+function normalizeSettings(raw) {
+  const value = raw && typeof raw === 'object' ? raw : {};
+  return {
+    onboarded: Boolean(value.onboarded),
+    registered: Boolean(value.registered),
+    tutorialDone: Boolean(value.tutorialDone),
+    currency: CURRENCY_CODES.includes(value.currency) ? value.currency : 'RUB',
+    topics: Array.isArray(value.topics)
+      ? Array.from(new Set(value.topics.filter((topic) => TOPIC_IDS.includes(topic))))
+      : [],
+    level: SETTING_LEVELS.includes(value.level) ? value.level : ''
+  };
+}
 
 const defaultProfile = {
   name: 'Ваш профиль',
@@ -125,6 +153,14 @@ function normalizeDraftBlock(block) {
         text: blockString(block.text, 1200),
         tone: ['note', 'tip', 'warn'].includes(block.tone) ? block.tone : 'note'
       };
+    case 'image':
+      return {
+        ...base,
+        src: blockString(block.src, 1000000),
+        alt: blockString(block.alt, 140),
+        caption: blockString(block.caption, 160),
+        fit: ['wide', 'natural'].includes(block.fit) ? block.fit : 'wide'
+      };
     case 'stats':
       return {
         ...base,
@@ -166,6 +202,14 @@ function normalizeDraftBlock(block) {
   }
 }
 
+function normalizePaywall(raw) {
+  const value = raw && typeof raw === 'object' ? raw : {};
+  return {
+    freeBlocks: Math.max(0, Math.min(60, Math.floor(Number(value.freeBlocks) || 0))),
+    price: Math.max(0, Math.min(1000000, Math.floor(Number(value.price) || 0)))
+  };
+}
+
 function normalizeDraft(raw) {
   const blocks = Array.isArray(raw.blocks)
     ? raw.blocks.map(normalizeDraftBlock).filter(Boolean).slice(0, 60)
@@ -178,6 +222,7 @@ function normalizeDraft(raw) {
     font: DRAFT_FONTS.includes(raw.font) ? raw.font : 'manrope',
     accent: DRAFT_ACCENTS.includes(raw.accent) ? raw.accent : DRAFT_ACCENTS[0],
     status: raw.status === 'published' ? 'published' : 'draft',
+    paywall: normalizePaywall(raw.paywall),
     updatedAt: Number(raw.updatedAt) || Date.now(),
     blocks
   };
@@ -194,6 +239,7 @@ const defaults = {
   checklists: {},
   recents: [],
   profile: normalizeProfile(null),
+  settings: normalizeSettings(null),
   packs: [],
   annotations: {},
   drafts: []
@@ -202,7 +248,14 @@ const defaults = {
 function read() {
   const raw = storageGet(KEY, null);
   if (!raw || typeof raw !== 'object') {
-    return { ...defaults, profile: { ...defaults.profile }, packs: [], annotations: {}, drafts: [] };
+    return {
+      ...defaults,
+      profile: { ...defaults.profile },
+      settings: { ...defaults.settings, topics: [] },
+      packs: [],
+      annotations: {},
+      drafts: []
+    };
   }
   return {
     bookmarks: Array.isArray(raw.bookmarks) ? raw.bookmarks.filter((x) => typeof x === 'string') : [],
@@ -210,6 +263,7 @@ function read() {
     checklists: raw.checklists && typeof raw.checklists === 'object' ? raw.checklists : {},
     recents: Array.isArray(raw.recents) ? raw.recents.filter((x) => typeof x === 'string').slice(0, 6) : [],
     profile: normalizeProfile(raw.profile),
+    settings: normalizeSettings(raw.settings),
     packs: normalizePacks(raw.packs),
     annotations: normalizeAnnotations(raw.annotations),
     drafts: normalizeDrafts(raw.drafts)
@@ -232,6 +286,25 @@ export const store = {
     persist();
     window.dispatchEvent(new CustomEvent('artiflex:profile', { detail: { ...state.profile } }));
     return { ...state.profile };
+  },
+
+  get settings() {
+    return { ...state.settings, topics: state.settings.topics.slice() };
+  },
+  updateSettings(patch) {
+    state.settings = normalizeSettings({ ...state.settings, ...patch });
+    persist();
+    window.dispatchEvent(new CustomEvent('artiflex:settings', { detail: { ...state.settings } }));
+    return { ...state.settings, topics: state.settings.topics.slice() };
+  },
+  resetOnboarding() {
+    state.settings = normalizeSettings({
+      ...state.settings,
+      onboarded: false,
+      tutorialDone: false,
+      registered: false
+    });
+    persist();
   },
 
   get bookmarks() {

@@ -13,8 +13,41 @@ export function renderHome() {
   );
 
   const page = h('div', { class: 'page page-home' });
-  page.append(heroSection(), featuredSection(), topicsSection(), authorsSection(), principlesSection());
+  page.append(heroSection());
+  const forYou = forYouSection();
+  if (forYou) page.append(forYou);
+  page.append(featuredSection(), topicsSection(), authorsSection(), principlesSection());
   return page;
+}
+
+function forYouSection() {
+  const settings = store.settings;
+  if (!settings.topics.length) return null;
+  const list = materials
+    .filter((material) => settings.topics.includes(material.topic))
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+    .slice(0, 3);
+  if (!list.length) return null;
+  const names = settings.topics
+    .map((id) => topics.find((topic) => topic.id === id))
+    .filter(Boolean)
+    .map((topic) => topic.short)
+    .join(', ');
+  return h(
+    'section',
+    { class: 'section section-for-you' },
+    h(
+      'div',
+      { class: 'container' },
+      sectionHead(
+        'Для вас',
+        'По вашим интересам',
+        `Фокус: ${names}. Выбор меняется в настройках.`,
+        { href: '#/settings', label: 'Изменить' }
+      ),
+      h('div', { class: 'material-grid material-grid-3' }, list.map((material) => materialCard(material, { cover: true })))
+    )
+  );
 }
 
 function heroSection() {

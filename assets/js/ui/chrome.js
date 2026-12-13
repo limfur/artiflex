@@ -14,8 +14,11 @@ const navItems = [
 
 const personalItems = [
   { key: 'profile', label: 'Профиль', href: '#/profile', icon: 'users' },
-  { key: 'bookmarks', label: 'Закладки', href: '#/bookmarks', icon: 'bookmark' }
+  { key: 'bookmarks', label: 'Закладки', href: '#/bookmarks', icon: 'bookmark' },
+  { key: 'settings', label: 'Настройки', href: '#/settings', icon: 'settings' }
 ];
+
+const tourTargets = { search: 'search', catalog: 'catalog', profile: 'profile', bookmarks: 'bookmarks', studio: 'studio', settings: 'settings' };
 
 function profileInitials(name) {
   return String(name || '')
@@ -79,9 +82,11 @@ function navLink(item) {
 
 function sidebarLink(item) {
   const isBookmarks = item.key === 'bookmarks';
+  const attrs = { class: 'sidebar-link', href: item.href, 'data-nav': item.key };
+  if (tourTargets[item.key]) attrs['data-tour'] = tourTargets[item.key];
   return h(
     'a',
-    { class: 'sidebar-link', href: item.href, 'data-nav': item.key },
+    attrs,
     icon(item.icon, { size: 18 }),
     h('span', { class: 'sidebar-link-label' }, item.label),
     isBookmarks
@@ -99,6 +104,7 @@ export function renderSidebar() {
       class: 'sidebar-search',
       type: 'button',
       'data-open-search': '',
+      'data-tour': 'search',
       'aria-label': 'Открыть поиск'
     },
     icon('search', { size: 16 }),
@@ -117,7 +123,7 @@ export function renderSidebar() {
 
   const publish = h(
     'a',
-    { class: 'sidebar-cta', href: '#/studio', 'data-nav': 'studio' },
+    { class: 'sidebar-cta', href: '#/studio', 'data-nav': 'studio', 'data-tour': 'studio' },
     icon('pencil', { size: 16 }),
     'Создать материал'
   );
@@ -140,7 +146,7 @@ export function renderSidebar() {
     brandBlock('brand sidebar-brand'),
     h(
       'a',
-      { class: 'sidebar-profile', href: '#/profile', 'data-nav': 'profile', 'data-profile-block': '' },
+      { class: 'sidebar-profile', href: '#/profile', 'data-nav': 'profile', 'data-tour': 'profile', 'data-profile-block': '' },
       h(
         'span',
         { class: 'profile-avatar', 'data-profile-avatar': '', style: { background: profile.accent } },
@@ -172,6 +178,7 @@ export function renderHeader() {
       class: 'search-trigger',
       type: 'button',
       'data-open-search': '',
+      'data-tour': 'search',
       'aria-label': 'Открыть поиск'
     },
     icon('search', { size: 17 }),
@@ -199,7 +206,8 @@ export function renderHeader() {
       'data-menu-toggle': '',
       'aria-expanded': 'false',
       'aria-controls': 'mobile-menu',
-      'aria-label': 'Меню'
+      'aria-label': 'Меню',
+      'data-tour': 'menu'
     },
     icon('menu', { size: 20 })
   );
@@ -326,6 +334,7 @@ export function updateChrome(route) {
   if (route.path.startsWith('/pack/')) active.add('profile');
   if (route.path.startsWith('/authors')) active.add('authors');
   if (route.path.startsWith('/profile')) active.add('profile');
+  if (route.path.startsWith('/settings')) active.add('settings');
   if (route.path.startsWith('/studio') || route.path.startsWith('/draft/')) active.add('studio');
   if (route.path.startsWith('/bookmarks')) active.add('bookmarks');
   if (route.path.startsWith('/search')) active.add('search');

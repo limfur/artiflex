@@ -17,17 +17,27 @@ export function applyDraftTheme(el, draft) {
   return el;
 }
 
-export function renderDraftContent(draft) {
+export function renderDraftContent(draft, options = {}) {
   const wrap = applyDraftTheme(h('div', { class: 'draft-content' }), draft);
-  if (!draft.blocks.length) {
+  const blocks = Number.isInteger(options.limit) ? draft.blocks.slice(0, options.limit) : draft.blocks;
+  if (!blocks.length) {
     wrap.appendChild(h('p', { class: 'draft-placeholder' }, 'Пока пусто. Добавьте блок слева — текст, схему или статистику.'));
     return wrap;
   }
-  draft.blocks.forEach((block) => {
+  blocks.forEach((block) => {
     const el = renderDraftBlock(block);
     if (el) wrap.appendChild(el);
   });
   return wrap;
+}
+
+export function safeImageSrc(value) {
+  const src = String(value || '').trim();
+  if (!src) return '';
+  if (/^data:image\/(png|jpe?g|gif|webp|avif);/i.test(src)) return src;
+  if (/^https?:\/\//i.test(src)) return src;
+  if (/^assets\/[\w./-]+$/i.test(src)) return src;
+  return '';
 }
 
 export function renderDraftBlock(block) {
@@ -58,6 +68,16 @@ export function renderDraftBlock(block) {
           block.title ? h('strong', {}, block.title) : null,
           block.text ? h('p', {}, block.text) : null
         )
+      );
+    }
+    case 'image': {
+      const src = safeImageSrc(block.src);
+      if (!src) return h('p', { class: 'draft-placeholder' }, 'Добавьте картинку: ссылка или файл из галереи.');
+      return h(
+        'figure',
+        { class: `draft-image draft-image-${block.fit || 'wide'}` },
+        h('img', { src, alt: block.alt || block.caption || '', loading: 'lazy', decoding: 'async' }),
+        block.caption ? h('figcaption', {}, block.caption) : null
       );
     }
     case 'stats': {

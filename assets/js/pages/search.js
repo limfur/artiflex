@@ -1,4 +1,5 @@
-import { h, clear, plural, setMeta, formatPrice, highlightNode, trapFocus } from '../utils.js';
+import { h, clear, plural, setMeta, highlightNode, trapFocus } from '../utils.js';
+import { formatMoney } from '../money.js';
 import { icon } from '../icons.js';
 import { avatarSvg } from '../art.js';
 import { searchLibrary } from '../search.js';
@@ -199,7 +200,7 @@ function packResult(pack, q) {
       h('strong', {}, highlightNode(pack.title, q)),
       h('span', { class: 'result-sub' }, pack.subtitle)
     ),
-    h('span', { class: 'result-side' }, formatPrice(pack.price, '₸'), icon('arrow-up-right', { size: 15 }))
+    h('span', { class: 'result-side' }, formatMoney(pack.price), icon('arrow-up-right', { size: 15 }))
   );
 }
 

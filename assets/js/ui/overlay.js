@@ -1,4 +1,5 @@
-import { h, clear, highlightNode, formatPrice, plural, trapFocus, scrollTop } from '../utils.js';
+import { h, clear, highlightNode, plural, trapFocus, scrollTop } from '../utils.js';
+import { formatMoney } from '../money.js';
 import { icon } from '../icons.js';
 import { navigate } from '../router.js';
 import { materials, topics, packMaterials } from '../data.js';
@@ -219,7 +220,7 @@ export function openPalette(initialQuery = '') {
       addGroup(
         'Материалы',
         materials.slice(0, 4),
-        (m) => itemBase('file-text', m.title, m.subtopic, `#/material/${m.id}`, m.locked ? formatPrice(m.price, m.currency) : 'Бесплатно')
+        (m) => itemBase('file-text', m.title, m.subtopic, `#/material/${m.id}`, m.locked ? formatMoney(m.price) : 'Бесплатно')
       );
       paintActive();
       return;
@@ -236,13 +237,13 @@ export function openPalette(initialQuery = '') {
           highlightNode(m.title, q),
           m.subtopic,
           `#/material/${m.id}`,
-          m.locked && !store.isUnlocked(m.id) ? formatPrice(m.price, m.currency) : m.locked ? 'Открыто' : 'Бесплатно'
+          m.locked && !store.isUnlocked(m.id) ? formatMoney(m.price) : m.locked ? 'Открыто' : 'Бесплатно'
         )
     );
     addGroup(
       'Комплекты',
       found.packs.slice(0, 3),
-      (p) => itemBase('package', highlightNode(p.title, q), `${packMaterials(p).length} материала`, `#/packs/${p.id}`, formatPrice(p.price, p.currency))
+      (p) => itemBase('package', highlightNode(p.title, q), `${packMaterials(p).length} материала`, `#/packs/${p.id}`, formatMoney(p.price))
     );
     addGroup(
       'Темы',
@@ -314,7 +315,6 @@ export function openPaywall(material) {
     kicker: 'Доступ к материалу',
     title: material.title,
     price: material.price,
-    currency: material.currency,
     includes,
     ids: [material.id],
     note: 'Оплата в демо не подключена. Кнопка ниже откроет материал локально — чтобы оценить чтение и файлы.'
@@ -328,7 +328,6 @@ export function openPackCheckout(pack) {
     title: pack.title,
     price: pack.price,
     oldPrice: pack.oldPrice,
-    currency: '₸',
     includes: list.map((m) => m.title).concat([`${pack.filesCount} рабочих файлов и шаблонов`]),
     ids: list.map((m) => m.id),
     note: 'Демо: оплата не подключена. Доступ откроется локально на этом устройстве.'
@@ -355,8 +354,8 @@ function openCheckout(opts) {
     h(
       'div',
       { class: 'checkout-price' },
-      opts.oldPrice ? h('span', { class: 'price-old' }, formatPrice(opts.oldPrice, opts.currency)) : null,
-      h('strong', {}, formatPrice(opts.price, opts.currency)),
+      opts.oldPrice ? h('span', { class: 'price-old' }, formatMoney(opts.oldPrice)) : null,
+      h('strong', {}, formatMoney(opts.price)),
       h('span', { class: 'checkout-price-note' }, 'единый доступ, без подписки')
     ),
     h(

@@ -2,6 +2,8 @@ import { h, setMeta, formatDate, plural } from '../utils.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { topicById } from '../data.js';
+import { formatMoneyFrom } from '../money.js';
+import { showToast } from '../ui/toast.js';
 import { renderDraftContent, applyDraftTheme, FONT_LABELS } from '../ui/blocks.js';
 
 export function renderDraft(route) {
@@ -24,6 +26,9 @@ export function renderDraft(route) {
 
   setMeta(draft.title, draft.subtitle || 'Материал из студии Artiflex.');
   const topic = topicById(draft.topic);
+  const paywall = draft.paywall;
+  const paid = paywall.freeBlocks > 0 && paywall.price > 0 && paywall.freeBlocks < draft.blocks.length;
+  const locked = paid && !store.isUnlocked(`draft:${draft.id}`);
   const page = h('div', { class: 'page page-draft' });
   const container = h('div', { class: 'container' });
 
@@ -60,7 +65,15 @@ export function renderDraft(route) {
         h('span', { class: 'meta-dot' }),
         h('span', { class: 'meta-item' }, `${draft.blocks.length} ${plural(draft.blocks.length, ['блок', 'блока', 'блоков'])}`),
         h('span', { class: 'meta-dot' }),
-        h('span', { class: 'meta-item' }, `Обновлено ${formatDate(new Date(draft.updatedAt).toISOString(), { short: true })}`)
+        h('span', { class: 'meta-item' }, `Обновлено ${formatDate(new Date(draft.updatedAt).toISOString(), { short: true })}`),
+        paid
+          ? h(
+              'span',
+              { class: `meta-item draft-access${locked ? ' is-locked' : ' is-open'}` },
+              icon(locked ? 'lock' : 'circle-check', { size: 14 }),
+              locked ? 'Часть закрыта' : 'Доступ открыт'
+            )
+          : null
       ),
       h(
         'div',
@@ -80,7 +93,12 @@ export function renderDraft(route) {
       h('span', {}, draft.title)
     ),
     hero,
-    h('article', { class: 'draft-body' }, renderDraftContent(draft)),
+    h(
+      'article',
+      { class: 'draft-body' },
+      renderDraftContent(draft, locked ? { limit: paywall.freeBlocks } : {}),
+      locked ? draftPaywall(draft) : null
+    ),
     h(
       'p',
       { class: 'draft-note' },
@@ -90,4 +108,40 @@ export function renderDraft(route) {
 
   page.appendChild(container);
   return page;
+}
+
+function draftPaywall(draft) {
+  const free = draft.paywall.freeBlocks;
+  const hidden = draft.blocks.length - free;
+  return h(
+    'div',
+    { class: 'draft-paywall' },
+    h(
+      'div',
+      { class: 'draft-paywall-card' },
+      h('span', { class: 'draft-paywall-icon' }, icon('lock', { size: 22 })),
+      h('span', { class: 'kicker' }, 'Платная часть'),
+      h('h2', {}, 'Дальше — по доступу'),
+      h(
+        'p',
+        {},
+        `Бесплатно открыто ${free} ${plural(free, ['блок', 'блока', 'блоков'])}. Ещё ${hidden} ${plural(hidden, ['блок', 'блока', 'блоков'])} откроются после покупки.`
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: () => {
+            store.unlock(`draft:${draft.id}`);
+            showToast('Доступ открыт на этом устройстве', { tone: 'success' });
+            window.dispatchEvent(new CustomEvent('artiflex:unlock', { detail: { ids: [`draft:${draft.id}`] } }));
+          }
+        },
+        icon('lock', { size: 16 }),
+        `Открыть за ${formatMoneyFrom(draft.paywall.price, 'RUB')}`
+      ),
+      h('p', { class: 'draft-paywall-note' }, 'Демо: оплата не подключена, доступ сохранится локально.')
+    )
+  );
 }

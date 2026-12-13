@@ -11,11 +11,13 @@ import { renderPacks, renderPack } from './pages/packs.js';
 import { renderMyPack } from './pages/myPack.js';
 import { renderAuthors, renderAuthor } from './pages/authors.js';
 import { renderProfile } from './pages/profile.js';
+import { renderSettings } from './pages/settings.js';
 import { renderStudio } from './pages/studio.js';
 import { renderDraft } from './pages/draft.js';
 import { renderSearch } from './pages/search.js';
 import { renderBookmarks } from './pages/bookmarks.js';
 import { renderNotFound } from './pages/notFound.js';
+import { initOnboarding } from './ui/onboarding.js';
 
 applyTheme(preferredTheme());
 
@@ -42,6 +44,7 @@ function resolvePage(route) {
   if (route.path === '/authors') return renderAuthors();
   if (route.parts[0] === 'authors') return renderAuthor(route);
   if (route.path === '/profile') return renderProfile();
+  if (route.path === '/settings') return renderSettings();
   if (route.path === '/studio') return renderStudio(route);
   if (route.parts[0] === 'draft') return renderDraft(route);
   if (route.path === '/search') return renderSearch(route);
@@ -91,6 +94,8 @@ startRouter((route) => {
   renderRoute(route);
 });
 
+initOnboarding();
+
 document.addEventListener('click', (event) => {
   const searchTrigger = event.target.closest('[data-open-search]');
   if (searchTrigger) {
@@ -138,13 +143,14 @@ function closeMobileMenu() {
 
 document.addEventListener('keydown', (event) => {
   const overlayOpen = document.querySelector('.overlay:not([hidden])');
-  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+  const guided = document.querySelector('.onboard-root, .tour-root');
+  if (!guided && (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault();
     if (overlayOpen) closeOverlay();
     else openPalette();
     return;
   }
-  if (event.key === '/' && !isTypingTarget(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey) {
+  if (!guided && event.key === '/' && !isTypingTarget(event.target) && !event.metaKey && !event.ctrlKey && !event.altKey) {
     event.preventDefault();
     openPalette();
     return;

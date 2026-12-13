@@ -1,4 +1,5 @@
-import { h, formatPrice, plural, setMeta } from '../utils.js';
+import { h, plural, setMeta } from '../utils.js';
+import { formatMoney } from '../money.js';
 import { icon } from '../icons.js';
 import { packs, packById, packMaterials, authorById } from '../data.js';
 import { packCard } from '../ui/cards.js';
@@ -115,8 +116,8 @@ export function renderPack(route) {
         h(
           'div',
           { class: 'pack-buy-price' },
-          h('span', { class: 'price-old' }, formatPrice(pack.oldPrice, '₸')),
-          h('strong', {}, formatPrice(pack.price, '₸')),
+          h('span', { class: 'price-old' }, formatMoney(pack.oldPrice)),
+          h('strong', {}, formatMoney(pack.price)),
           h('span', {}, 'единый доступ')
         ),
         allOpen
@@ -134,7 +135,7 @@ export function renderPack(route) {
                 onclick: () => openPackCheckout(pack)
               },
               icon('lock', { size: 16 }),
-              `Открыть комплект · ${formatPrice(pack.price, '₸')}`
+              `Открыть комплект · ${formatMoney(pack.price)}`
             ),
         h('span', { class: 'pack-buy-note' }, 'Демо: оплата не подключена. Доступ откроется локально.')
       )
