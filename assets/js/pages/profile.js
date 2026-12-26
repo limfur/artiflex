@@ -7,6 +7,7 @@ import { materialCard, emptyState } from '../ui/cards.js';
 import { FONT_LABELS } from '../ui/blocks.js';
 import { showToast } from '../ui/toast.js';
 import { supabase, getSession } from '../supabase.js';
+import { flushCloudSync, getSyncStatus } from '../sync.js';
 
 const accentNames = {
   '#8b5cf6': 'Фиолетовый',
@@ -29,7 +30,7 @@ function checklistTotal(material) {
 }
 
 export function renderProfile() {
-  setMeta('Профиль', 'Локальный профиль Artiflex: настройте имя, роль, аватар и обложку.');
+  setMeta('Профиль', 'Профиль Artiflex: настройте имя, роль, аватар и обложку.');
   const profile = store.profile;
   const saved = store.bookmarks.map(materialById).filter(Boolean);
   const unlocked = store.unlocked.map(materialById).filter(Boolean);
@@ -141,7 +142,7 @@ export function renderProfile() {
       emptyState({
         icon: 'bookmark',
         title: 'Профиль пока пустой',
-        text: 'Сохраняйте материалы, собирайте паки, размечайте статьи и создавайте свои материалы в студии. Аккаунт не нужен.',
+        text: 'Сохраняйте материалы, собирайте паки, размечайте статьи и создавайте черновики. Войдите, чтобы синхронизировать их между устройствами.',
         action: { href: '#/catalog', label: 'Открыть каталог' }
       })
     );
@@ -164,7 +165,7 @@ function profileHero(profile, stats) {
     h(
       'div',
       { class: `profile-cover profile-cover-${profile.cover}` },
-      h('span', { class: 'profile-cover-tag mono-note' }, 'Локальный профиль · демо')
+      h('span', { class: 'profile-cover-tag mono-note' }, 'Профиль Artiflex')
     ),
     h(
       'div',
@@ -181,7 +182,7 @@ function profileHero(profile, stats) {
           'span',
           { class: 'profile-place' },
           icon('info', { size: 14 }),
-          `${profile.city} · данные хранятся в этом браузере`
+          profile.city
         )
       ),
       h(
@@ -319,7 +320,7 @@ function profileEditor(profile) {
       { class: 'profile-editor-head' },
       h('span', { class: 'kicker' }, 'Настройка'),
       h('h2', {}, 'Оформление профиля'),
-      h('p', {}, 'Данные хранятся локально в этом браузере. Ничего не уходит на сервер.')
+      h('p', {}, 'После входа профиль и личные данные синхронизируются с аккаунтом.')
     ),
     form
   );
@@ -342,8 +343,8 @@ function authSection() {
     )
   );
 
-  const status = h('p', { class: 'profile-auth-status' }, 'Проверяем вход…');
-  section.appendChild(status);
+  const syncStatus = h('p', { class: 'profile-auth-status', 'data-sync-status': '' }, 'Проверяем вход…');
+  section.appendChild(syncStatus);
 
   const email = h('input', {
     class: 'profile-input',
@@ -371,18 +372,20 @@ function authSection() {
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     submit.disabled = true;
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-      email: email.value.trim(),
-      password: password.value
-    });
-    submit.disabled = false;
-    if (authError) {
+    try {
+      const { data, error: authError } = await supabase.auth.signInWithPassword({
+        email: email.value.trim(),
+        password: password.value
+      });
+      if (authError) throw authError;
+      showToast('Вход выполнен', { tone: 'success' });
+      paintSession(data.session);
+    } catch (authError) {
       error.hidden = false;
       error.textContent = authError.message;
-      return;
+    } finally {
+      submit.disabled = false;
     }
-    showToast('Вход выполнен', { tone: 'success' });
-    paintSession(data.session);
   });
 
   function paintSession(session) {
@@ -395,7 +398,7 @@ function authSection() {
     );
     if (!session) {
       section.append(
-        h('p', { class: 'profile-auth-status' }, 'Вы вошли локально и можете привязать аккаунт.'),
+        syncStatus,
         form
       );
       return;
@@ -403,9 +406,21 @@ function authSection() {
     const emailAddress = session.user.email || 'Аккаунт Supabase';
     const logout = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Выйти');
     logout.addEventListener('click', async () => {
-      await supabase.auth.signOut();
-      showToast('Вы вышли из аккаунта', { tone: 'success' });
-      paintSession(null);
+      logout.disabled = true;
+      try {
+        try {
+          await flushCloudSync();
+        } catch (syncError) {
+          showToast(`Последние изменения не синхронизированы: ${syncError.message}`, { tone: 'warn' });
+        }
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) throw signOutError;
+        showToast('Вы вышли из аккаунта', { tone: 'success' });
+        paintSession(null);
+      } catch (signOutError) {
+        logout.disabled = false;
+        showToast(`Не удалось выйти: ${signOutError.message}`, { tone: 'warn' });
+      }
     });
     section.append(
       h(
@@ -416,6 +431,8 @@ function authSection() {
         logout
       )
     );
+    syncStatus.textContent = getSyncStatus().message;
+    section.append(syncStatus);
   }
 
   getSession()
