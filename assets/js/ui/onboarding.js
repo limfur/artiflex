@@ -30,7 +30,7 @@ const TOUR_STEPS = [
   },
   {
     title: 'Личное',
-    text: 'Закладки, личные паки и заметки живут в браузере. В статье выделяйте текст маркером, линером или цитатой и оставляйте примечания.',
+    text: 'Закладки, личные паки и заметки синхронизируются через аккаунт. В статье выделяйте текст маркером, линером или цитатой и оставляйте примечания.',
     targets: ["[data-tour='profile']", "[data-nav='profile']", "[data-tour='bookmarks']", "[data-nav='bookmarks']"]
   },
   {
@@ -116,7 +116,7 @@ export function startOnboarding() {
       ].map(([name, label]) => h('li', {}, icon(name, { size: 15 }), h('span', {}, label)))
     ),
     steps,
-    h('span', { class: 'onboard-aside-note mono-note' }, 'демо · данные только в браузере')
+    h('span', { class: 'onboard-aside-note mono-note' }, 'после входа · данные синхронизируются')
   );
 
   function paintSteps() {
@@ -154,7 +154,7 @@ export function startOnboarding() {
       h(
         'p',
         { class: 'onboard-lead' },
-        'Создайте аккаунт для сохранения профиля в Supabase. Пока данные библиотеки остаются в браузере.'
+        'Создайте аккаунт, чтобы закладки, заметки и черновики синхронизировались между устройствами.'
       ),
       nameInput.field,
       handleInput.field,
@@ -167,7 +167,7 @@ export function startOnboarding() {
       h(
         'p',
         { class: 'onboard-note mono-note' },
-        'Аккаунт создаётся в Supabase. Личные записи пока остаются только в браузере.'
+        'Войдите в этот аккаунт на другом устройстве, чтобы увидеть свои данные.'
       )
     );
 
@@ -184,33 +184,35 @@ export function startOnboarding() {
       }
       submit.disabled = true;
       submit.textContent = 'Создаём аккаунт…';
-      const { data, error: authError } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
-          data: {
-            name,
-            handle: handleInput.input.value,
-            role: roleInput.input.value
+      try {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+            data: {
+              name,
+              handle: handleInput.input.value,
+              role: roleInput.input.value
+            }
           }
+        });
+        if (authError) throw authError;
+        store.updateProfile({ name, handle: handleInput.input.value, role: roleInput.input.value });
+        store.updateSettings({ registered: true });
+        if (data.session) {
+          showToast(`Аккаунт «${email}» создан`, { tone: 'success' });
+        } else {
+          showToast('Аккаунт создан — подтвердите почту по ссылке', { tone: 'success' });
         }
-      });
-      submit.disabled = false;
-      submit.replaceChildren(document.createTextNode('Создать аккаунт'), icon('arrow-right', { size: 16 }));
-      if (authError) {
+        paintPreferences();
+      } catch (authError) {
         error.hidden = false;
         error.textContent = authError.message;
-        return;
+      } finally {
+        submit.disabled = false;
+        submit.replaceChildren(document.createTextNode('Создать аккаунт'), icon('arrow-right', { size: 16 }));
       }
-      store.updateProfile({ name, handle: handleInput.input.value, role: roleInput.input.value });
-      store.updateSettings({ registered: true });
-      if (data.session) {
-        showToast(`Аккаунт «${email}» создан`, { tone: 'success' });
-      } else {
-        showToast('Аккаунт создан — подтвердите почту по ссылке', { tone: 'success' });
-      }
-      paintPreferences();
     });
     skip.addEventListener('click', () => {
       store.updateSettings({ registered: false });

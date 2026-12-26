@@ -18,8 +18,10 @@ import { renderSearch } from './pages/search.js';
 import { renderBookmarks } from './pages/bookmarks.js';
 import { renderNotFound } from './pages/notFound.js';
 import { initOnboarding } from './ui/onboarding.js';
+import { initCloudSync } from './sync.js';
 
 applyTheme(preferredTheme());
+initCloudSync();
 
 const app = document.getElementById('app');
 const sidebar = renderSidebar();
@@ -177,4 +179,15 @@ window.addEventListener('artiflex:bookmark', () => {
 
 window.addEventListener('artiflex:unlock', () => {
   rerenderCurrent();
+});
+
+window.addEventListener('artiflex:sync-data', () => {
+  rerenderCurrent();
+});
+
+window.addEventListener('artiflex:sync-status', (event) => {
+  const status = document.querySelector('[data-sync-status]');
+  if (!status) return;
+  status.textContent = event.detail.message;
+  status.dataset.state = event.detail.state;
 });

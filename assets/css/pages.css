@@ -2748,6 +2748,14 @@
   font-size: 12.5px;
 }
 
+.profile-auth-status[data-state="error"] {
+  color: var(--rose);
+}
+
+.profile-auth-status[data-state="synced"] {
+  color: #34d399;
+}
+
 .profile-auth-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

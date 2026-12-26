@@ -2,6 +2,7 @@ import { storageGet, storageSet } from './utils.js';
 
 const KEY = 'artiflex:v1';
 const THEME_KEY = 'artiflex:theme';
+let storageKey = KEY;
 
 export const PROFILE_ACCENTS = ['#8b5cf6', '#a78bfa', '#7c3aed', '#9333ea', '#6d28d9'];
 export const PROFILE_COVERS = ['aurora', 'grid', 'rings'];
@@ -245,8 +246,11 @@ const defaults = {
   drafts: []
 };
 
-function read() {
-  const raw = storageGet(KEY, null);
+function read(key = KEY) {
+  return normalizeState(storageGet(key, null));
+}
+
+function normalizeState(raw) {
   if (!raw || typeof raw !== 'object') {
     return {
       ...defaults,
@@ -273,11 +277,34 @@ function read() {
 let state = read();
 
 function persist() {
-  storageSet(KEY, state);
+  storageSet(storageKey, state);
   window.dispatchEvent(new CustomEvent('artiflex:store', { detail: { ...state } }));
 }
 
 export const store = {
+  snapshot() {
+    return JSON.parse(JSON.stringify(state));
+  },
+  switchAccount(userId) {
+    const previous = this.snapshot();
+    const nextKey = userId ? `${KEY}:user:${userId}` : KEY;
+    if (nextKey === storageKey) return { previous, hasLocalData: true, data: previous };
+    if (!storageSet(storageKey, state)) {
+      throw new Error('Не удалось сохранить данные в этом браузере перед сменой аккаунта.');
+    }
+    const savedData = storageGet(nextKey, null);
+    storageKey = nextKey;
+    state = read(storageKey);
+    persist();
+    window.dispatchEvent(new Event('artiflex:sync-data'));
+    return { previous, hasLocalData: savedData !== null, data: this.snapshot() };
+  },
+  replaceSnapshot(data) {
+    state = normalizeState(data);
+    persist();
+    window.dispatchEvent(new Event('artiflex:sync-data'));
+    return this.snapshot();
+  },
   get profile() {
     return { ...state.profile };
   },
