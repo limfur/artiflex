@@ -6,8 +6,9 @@ import { materials, materialById, topicById, roleSuggestions } from '../data.js'
 import { materialCard, emptyState } from '../ui/cards.js';
 import { FONT_LABELS } from '../ui/blocks.js';
 import { showToast } from '../ui/toast.js';
-import { supabase, getSession, signInWithGoogle, authErrorMessage } from '../supabase.js';
+import { supabase, getSession } from '../supabase.js';
 import { flushCloudSync, getSyncStatus } from '../sync.js';
+import { openAuthDialog } from '../ui/auth.js';
 
 const accentNames = {
   '#8b5cf6': 'Фиолетовый',
@@ -353,150 +354,16 @@ function authSection() {
       h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Вход и синхронизация'))
     )
   );
-
+  const heading = section.firstChild;
   const syncStatus = h('p', { class: 'profile-auth-status', 'data-sync-status': '' }, 'Проверяем вход…');
-  section.appendChild(syncStatus);
-
-  let mode = 'login';
-  const email = h('input', {
-    class: 'profile-input',
-    type: 'email',
-    placeholder: 'you@example.com',
-    autocomplete: 'email'
-  });
-  const password = h('input', {
-    class: 'profile-input',
-    type: 'password',
-    placeholder: 'Пароль',
-    autocomplete: 'current-password'
-  });
-  const error = h('p', { class: 'profile-auth-error', hidden: '' });
-  const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Войти');
-  const google = h('button', { class: 'btn btn-secondary profile-auth-google', type: 'button' }, 'Продолжить с Google');
-  const reset = h('button', { class: 'text-btn', type: 'button' }, 'Забыли пароль?');
-  const toggleMode = h('button', { class: 'text-btn', type: 'button' }, 'Создать аккаунт');
-  const form = h(
-    'form',
-    { class: 'profile-auth-form' },
-    h('label', {}, h('span', {}, 'Почта'), email),
-    h('label', {}, h('span', {}, 'Пароль'), password),
-    error,
-    submit
-  );
-
-  function paintSignedOut() {
-    section.replaceChildren(
-      h(
-        'div',
-        { class: 'section-head section-head-tight' },
-        h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Вход и синхронизация'))
-      ),
-      syncStatus,
-      google,
-      h('div', { class: 'profile-auth-divider' }, h('span', {}, 'или по почте')),
-      form,
-      h('div', { class: 'profile-auth-links' }, reset, toggleMode)
-    );
-    submit.textContent = mode === 'register' ? 'Создать аккаунт' : 'Войти';
-    toggleMode.textContent = mode === 'register' ? 'Уже есть аккаунт? Войти' : 'Создать аккаунт';
-    reset.hidden = mode === 'register';
-    password.autocomplete = mode === 'register' ? 'new-password' : 'current-password';
-    error.hidden = true;
-  }
-
-  google.addEventListener('click', async () => {
-    google.disabled = true;
-    error.hidden = true;
-    try {
-      await signInWithGoogle();
-    } catch (authError) {
-      error.hidden = false;
-      error.textContent = authErrorMessage(authError);
-      google.disabled = false;
-    }
-  });
-
-  toggleMode.addEventListener('click', () => {
-    mode = mode === 'login' ? 'register' : 'login';
-    paintSignedOut();
-  });
-
-  reset.addEventListener('click', async () => {
-    const address = email.value.trim();
-    if (!address) {
-      error.hidden = false;
-      error.textContent = 'Сначала введи почту — отправим на неё ссылку для сброса пароля.';
-      email.focus();
-      return;
-    }
-    reset.disabled = true;
-    error.hidden = true;
-    try {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
-        redirectTo: `${window.location.origin}${window.location.pathname}`
-      });
-      if (resetError) throw resetError;
-      syncStatus.textContent = 'Если аккаунт с этой почтой существует, ссылка для сброса уже отправлена.';
-    } catch (resetError) {
-      error.hidden = false;
-      error.textContent = authErrorMessage(resetError);
-    } finally {
-      reset.disabled = false;
-    }
-  });
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    error.hidden = true;
-    try {
-      const address = email.value.trim();
-      const value = password.value;
-      if (mode === 'register' && value.length < 6) {
-        throw new Error('Пароль должен быть не короче 6 символов.');
-      }
-      const { data, error: authError } = mode === 'register'
-        ? await supabase.auth.signUp({
-            email: address,
-            password: value,
-            options: {
-              emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
-              data: {
-                name: store.profile.name,
-                handle: store.profile.handle,
-                role: store.profile.role
-              }
-            }
-          })
-        : await supabase.auth.signInWithPassword({ email: address, password: value });
-      if (authError) throw authError;
-      if (mode === 'register' && !data.session) {
-        syncStatus.textContent = 'Аккаунт создан. Подтверди почту по ссылке из письма, затем войди.';
-        mode = 'login';
-        paintSignedOut();
-      } else {
-        if (mode === 'register') store.updateSettings({ registered: true });
-        showToast(mode === 'register' ? 'Аккаунт создан' : 'Вход выполнен', { tone: 'success' });
-        paintSession(data.session);
-      }
-    } catch (authError) {
-      error.hidden = false;
-      error.textContent = authErrorMessage(authError);
-    } finally {
-      submit.disabled = false;
-    }
-  });
+  const signIn = h('button', { class: 'btn btn-primary', type: 'button' }, 'Войти или создать аккаунт');
+  signIn.addEventListener('click', () => openAuthDialog('register'));
 
   function paintSession(session) {
-    section.replaceChildren(
-      h(
-        'div',
-        { class: 'section-head section-head-tight' },
-        h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Вход и синхронизация'))
-      )
-    );
+    section.replaceChildren(heading, syncStatus);
     if (!session) {
-      paintSignedOut();
+      syncStatus.textContent = 'Войдите, чтобы синхронизировать данные между устройствами.';
+      section.appendChild(signIn);
       return;
     }
     const emailAddress = session.user.email || 'Аккаунт подключён';
@@ -533,7 +400,11 @@ function authSection() {
 
   getSession()
     .then(paintSession)
-    .catch(() => paintSession(null));
+    .catch(() => {
+      paintSession(null);
+      syncStatus.textContent = 'Не удалось проверить вход. Попробуй обновить страницу.';
+      syncStatus.dataset.state = 'error';
+    });
 
   return section;
 }

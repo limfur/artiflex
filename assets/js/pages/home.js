@@ -5,6 +5,7 @@ import { materialCard, topicTile } from '../ui/cards.js';
 import { topics, featuredMaterials, principles, materials } from '../data.js';
 import { navigate } from '../router.js';
 import { store } from '../store.js';
+import { openAuthDialog } from '../ui/auth.js';
 
 export function renderHome() {
   setMeta(
@@ -40,7 +41,7 @@ function emptyHomeSection() {
       h(
         'div',
         { class: 'authors-cta-actions' },
-        h('a', { class: 'btn btn-primary', href: '#/profile' }, 'Войти или зарегистрироваться'),
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAuthDialog('register') }, 'Войти или зарегистрироваться'),
         h('a', { class: 'btn btn-secondary', href: '#/authors' }, 'Найти автора')
       )
     )

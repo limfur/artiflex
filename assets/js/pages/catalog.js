@@ -3,6 +3,7 @@ import { icon } from '../icons.js';
 import { topics, materials, materialsInTopic, topicById } from '../data.js';
 import { materialCard } from '../ui/cards.js';
 import { openPalette } from '../ui/overlay.js';
+import { openAuthDialog } from '../ui/auth.js';
 
 export function renderCatalog(route) {
   setMeta('Каталог', 'Все технические материалы Artiflex: печать, коммерция, софт, рисунок и практика.');
@@ -26,7 +27,7 @@ export function renderCatalog(route) {
         h('span', { class: 'empty-icon' }, icon('layers', { size: 26 })),
         h('h2', {}, 'Материалов пока нет'),
         h('p', {}, 'Создай профиль автора и разреши показывать его в каталоге авторов.'),
-        h('a', { class: 'btn btn-primary', href: '#/profile' }, 'Войти или зарегистрироваться')
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAuthDialog('register') }, 'Войти или зарегистрироваться')
       )
     );
     page.appendChild(container);

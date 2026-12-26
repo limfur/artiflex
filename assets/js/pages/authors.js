@@ -2,6 +2,7 @@ import { h, plural, setMeta, clear, normalize } from '../utils.js';
 import { icon } from '../icons.js';
 import { roleSuggestions } from '../data.js';
 import { supabase } from '../supabase.js';
+import { openAuthDialog } from '../ui/auth.js';
 
 const PUBLIC_PROFILE_FIELDS = 'user_id, name, handle, role, city, bio, rating';
 
@@ -102,7 +103,10 @@ export function renderAuthors() {
           profiles.length
             ? 'Измени роль, город, запрос или минимальный рейтинг.'
             : 'Здесь появятся авторы, которые включат показ профиля в каталоге.',
-          profiles.length ? null : { href: '#/profile', label: 'Создать профиль автора' }
+          profiles.length ? null : {
+            label: 'Создать профиль автора',
+            onClick: () => openAuthDialog('register')
+          }
         )
       );
       return;
@@ -218,6 +222,6 @@ function emptyState(title, message, action = null) {
     h('span', { class: 'empty-icon' }, icon('users', { size: 26 })),
     h('h3', {}, title),
     message ? h('p', {}, message) : null,
-    action ? h('a', { class: 'btn btn-secondary', href: action.href }, action.label) : null
+    action ? h('button', { class: 'btn btn-secondary', type: 'button', onclick: action.onClick }, action.label) : null
   );
 }
