@@ -6,6 +6,7 @@ import { materials, materialById, topicById } from '../data.js';
 import { materialCard, emptyState } from '../ui/cards.js';
 import { FONT_LABELS } from '../ui/blocks.js';
 import { showToast } from '../ui/toast.js';
+import { supabase, getSession } from '../supabase.js';
 
 const accentNames = {
   '#8b5cf6': 'Фиолетовый',
@@ -56,6 +57,7 @@ export function renderProfile() {
   });
   const editor = profileEditor(profile);
   container.append(hero, editor);
+  container.append(authSection());
 
   container.appendChild(packsSection(myPacks));
 
@@ -325,6 +327,100 @@ function profileEditor(profile) {
   section.querySelector('[data-profile-cancel]').addEventListener('click', () => {
     section.hidden = true;
   });
+
+  return section;
+}
+
+function authSection() {
+  const section = h(
+    'section',
+    { class: 'profile-section profile-auth' },
+    h(
+      'div',
+      { class: 'section-head section-head-tight' },
+      h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
+    )
+  );
+
+  const status = h('p', { class: 'profile-auth-status' }, 'Проверяем вход…');
+  section.appendChild(status);
+
+  const email = h('input', {
+    class: 'profile-input',
+    type: 'email',
+    placeholder: 'you@example.com',
+    autocomplete: 'email'
+  });
+  const password = h('input', {
+    class: 'profile-input',
+    type: 'password',
+    placeholder: 'Пароль',
+    autocomplete: 'current-password'
+  });
+  const error = h('p', { class: 'profile-auth-error', hidden: '' });
+  const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Войти');
+  const form = h(
+    'form',
+    { class: 'profile-auth-form' },
+    h('label', {}, h('span', {}, 'Почта'), email),
+    h('label', {}, h('span', {}, 'Пароль'), password),
+    error,
+    submit
+  );
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    submit.disabled = true;
+    const { data, error: authError } = await supabase.auth.signInWithPassword({
+      email: email.value.trim(),
+      password: password.value
+    });
+    submit.disabled = false;
+    if (authError) {
+      error.hidden = false;
+      error.textContent = authError.message;
+      return;
+    }
+    showToast('Вход выполнен', { tone: 'success' });
+    paintSession(data.session);
+  });
+
+  function paintSession(session) {
+    section.replaceChildren(
+      h(
+        'div',
+        { class: 'section-head section-head-tight' },
+        h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
+      )
+    );
+    if (!session) {
+      section.append(
+        h('p', { class: 'profile-auth-status' }, 'Вы вошли локально и можете привязать аккаунт.'),
+        form
+      );
+      return;
+    }
+    const emailAddress = session.user.email || 'Аккаунт Supabase';
+    const logout = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Выйти');
+    logout.addEventListener('click', async () => {
+      await supabase.auth.signOut();
+      showToast('Вы вышли из аккаунта', { tone: 'success' });
+      paintSession(null);
+    });
+    section.append(
+      h(
+        'div',
+        { class: 'profile-auth-session' },
+        h('span', { class: 'profile-auth-email' }, emailAddress),
+        h('span', { class: 'profile-auth-state' }, 'Аккаунт подключён'),
+        logout
+      )
+    );
+  }
+
+  getSession()
+    .then(paintSession)
+    .catch(() => paintSession(null));
 
   return section;
 }

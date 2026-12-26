@@ -2736,6 +2736,65 @@
   margin-top: 28px;
 }
 
+.profile-auth {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+}
+
+.profile-auth-status {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.profile-auth-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 620px;
+}
+
+.profile-auth-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.profile-auth-error {
+  grid-column: 1 / -1;
+  color: var(--rose);
+  font-size: 11.5px;
+}
+
+.profile-auth-form .btn {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.profile-auth-session {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.profile-auth-email {
+  font-weight: 700;
+}
+
+.profile-auth-state {
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, #34d399 35%, transparent);
+  border-radius: 999px;
+  color: #34d399;
+  font-size: 10px;
+}
+
 .material-grid-profile {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
