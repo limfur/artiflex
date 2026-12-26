@@ -53,9 +53,10 @@ function normalizeSettings(raw) {
 const defaultProfile = {
   name: 'Ваш профиль',
   handle: 'you',
-  role: 'Художник · демо',
+  role: 'Художник',
   city: 'Алматы',
-  bio: 'Пока вы не вошли, профиль хранится в этом браузере. После входа данные синхронизируются между устройствами.',
+  bio: 'Войдите, чтобы синхронизировать профиль и личные данные между устройствами.',
+  showInDirectory: false,
   accent: '#8b5cf6',
   cover: 'aurora'
 };
@@ -79,6 +80,7 @@ function normalizeProfile(raw) {
   profile.role = cleanText(raw.role, 60, defaultProfile.role);
   profile.city = cleanText(raw.city, 40, defaultProfile.city);
   profile.bio = cleanText(bio, 240, defaultProfile.bio);
+  profile.showInDirectory = Boolean(raw.showInDirectory);
   profile.accent = PROFILE_ACCENTS.includes(raw.accent) ? raw.accent : defaultProfile.accent;
   profile.cover = PROFILE_COVERS.includes(raw.cover) ? raw.cover : defaultProfile.cover;
   return profile;

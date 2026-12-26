@@ -36,13 +36,13 @@ export function searchLibrary(query) {
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score);
 
-  const rankedTopics = topics
+  const rankedTopics = materials.length ? topics
     .map((topic) => {
       const score = test(topic.name, 8) + test(topic.description, 3) + test(topic.subtopics.join(' '), 5);
       return { item: topic, score };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score) : [];
 
   const rankedAuthors = authors
     .map((author) => {

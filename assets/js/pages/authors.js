@@ -1,211 +1,223 @@
-import { h, plural, setMeta } from '../utils.js';
+import { h, plural, setMeta, clear, normalize } from '../utils.js';
 import { icon } from '../icons.js';
-import { authors, authorById, authorMaterials, packs } from '../data.js';
-import { authorCard, materialCard, packCard } from '../ui/cards.js';
-import { avatarSvg } from '../art.js';
+import { roleSuggestions } from '../data.js';
+import { supabase } from '../supabase.js';
+
+const PUBLIC_PROFILE_FIELDS = 'user_id, name, handle, role, city, bio, rating';
 
 export function renderAuthors() {
-  setMeta('Авторы', 'Авторы Artiflex — практики: полиграфисты, мерчеделы, колористы и юристы для креаторов.');
+  setMeta('Авторы', 'Найдите автора по имени, роли, городу и рейтингу.');
   const page = h('div', { class: 'page page-authors' });
   const container = h('div', { class: 'container' });
+  const query = h('input', {
+    class: 'authors-filter-input',
+    type: 'search',
+    placeholder: 'Имя, роль или специализация',
+    'aria-label': 'Поиск по имени, роли или специализации'
+  });
+  const role = h(
+    'select',
+    { class: 'authors-filter-input', 'aria-label': 'Фильтр по роли' },
+    h('option', { value: '' }, 'Любая роль')
+  );
+  const city = h('input', {
+    class: 'authors-filter-input',
+    type: 'search',
+    placeholder: 'Любой город',
+    'aria-label': 'Фильтр по городу'
+  });
+  const rating = h('input', {
+    class: 'authors-filter-input authors-rating-input',
+    type: 'number',
+    min: '0',
+    max: '5',
+    step: '0.1',
+    placeholder: 'От 0 до 5',
+    'aria-label': 'Минимальный рейтинг'
+  });
+  const summary = h('p', { class: 'authors-summary', 'aria-live': 'polite' }, 'Загружаем авторов…');
+  const results = h('div', { class: 'authors-grid' });
+  let profiles = [];
+  let loadError = null;
 
-  const totalMaterials = authors.reduce((sum, a) => sum + authorMaterials(a.id).length, 0);
-  container.appendChild(
+  const filters = h(
+    'form',
+    { class: 'authors-filters', role: 'search' },
+    filterField('Поиск', query),
+    filterField('Роль', role),
+    filterField('Город', city),
+    filterField('Рейтинг от', rating),
+    h('button', { class: 'btn btn-ghost authors-filter-reset', type: 'reset' }, 'Сбросить')
+  );
+  filters.addEventListener('submit', (event) => event.preventDefault());
+  filters.addEventListener('input', paint);
+  filters.addEventListener('change', paint);
+  filters.addEventListener('reset', () => window.setTimeout(paint, 0));
+
+  container.append(
     h(
       'header',
       { class: 'page-head authors-head' },
-      h('span', { class: 'kicker' }, 'Авторы'),
-      h('h1', {}, 'Те, кто делает'),
-      h(
-        'p',
-        { class: 'page-lead' },
-        'Каждый автор — практик: полиграфист, мерчедел, колорист или юрист. Мы указываем, что человек делает в профессии, а не сколько у него подписчиков.'
-      ),
-      h(
-        'div',
-        { class: 'catalog-stats' },
-        h('span', {}, `${totalMaterials} материалов`),
-        h('span', { class: 'meta-dot' }),
-        h('span', {}, '100% с источниками')
-      )
-    )
+      h('h1', {}, 'Найти автора'),
+      h('p', { class: 'page-lead' }, 'Показываются только профили, которые автор сам разрешил находить.')
+    ),
+    filters,
+    summary,
+    results
   );
-
-  container.appendChild(h('div', { class: 'authors-grid' }, authors.map((author) => authorCard(author))));
-
-  container.appendChild(
-    h(
-      'section',
-      { class: 'author-join' },
-      h(
-        'div',
-        { class: 'author-join-copy' },
-        h('span', { class: 'kicker kicker-light' }, 'Для авторов'),
-        h('h2', {}, 'У вас есть процесс, который работает?'),
-        h(
-          'p',
-          {},
-          'Мы публикуем не «вдохновение», а технические знания: регламенты, расчёты, шаблоны и разборы ошибок. Если вы можете подтвердить практикой — напишите.'
-        ),
-        h(
-          'a',
-          { class: 'btn btn-light', href: 'mailto:hello@artiflex.example?subject=Хочу%20стать%20автором%20Artiflex' },
-          'Предложить материал',
-          icon('arrow-up-right', { size: 16 })
-        )
-      ),
-      h(
-        'ul',
-        { class: 'author-criteria' },
-        [
-          ['01', 'Практика', 'Вы делаете это в работе: печатаете, считаете, оформляете, рисуете.'],
-          ['02', 'Источники', 'Ссылки, версии и файлы, а не «я так делаю».'],
-          ['03', 'Польза', 'Материал заканчивается действием: чек-лист, шаблон, формула.']
-        ].map(([num, title, text]) =>
-          h('li', {}, h('span', { class: 'mono-note' }, num), h('div', {}, h('strong', {}, title), h('span', {}, text)))
-        )
-      )
-    )
-  );
-
   page.appendChild(container);
+
+  function paint() {
+    clear(results);
+    if (loadError) {
+      summary.textContent = 'Не удалось загрузить авторов.';
+      const state = emptyState('Не удалось загрузить профили', 'Проверь интернет и попробуй ещё раз.');
+      const retry = h('button', { class: 'btn btn-secondary', type: 'button' }, 'Повторить');
+      retry.addEventListener('click', loadProfiles);
+      state.appendChild(retry);
+      results.appendChild(state);
+      return;
+    }
+
+    const search = normalize(query.value);
+    const selectedRole = normalize(role.value);
+    const selectedCity = normalize(city.value);
+    const minimumRating = rating.value === '' ? null : Number(rating.value);
+    const filtered = profiles.filter((profile) => {
+      const text = normalize(`${profile.name} ${profile.handle} ${profile.role} ${profile.city} ${profile.bio}`);
+      const score = profile.rating === null ? null : Number(profile.rating);
+      return (!search || text.includes(search)) &&
+        (!selectedRole || normalize(profile.role).includes(selectedRole)) &&
+        (!selectedCity || normalize(profile.city).includes(selectedCity)) &&
+        (minimumRating === null || (Number.isFinite(score) && score >= minimumRating));
+    });
+
+    summary.textContent = filtered.length
+      ? `${filtered.length} ${plural(filtered.length, ['автор', 'автора', 'авторов'])}`
+      : 'Нет результатов';
+    if (!filtered.length) {
+      results.appendChild(
+        emptyState(
+          profiles.length ? 'Нет подходящих авторов' : 'Пока нет авторов',
+          profiles.length
+            ? 'Измени роль, город, запрос или минимальный рейтинг.'
+            : 'Здесь появятся авторы, которые включат показ профиля в каталоге.',
+          profiles.length ? null : { href: '#/profile', label: 'Создать профиль автора' }
+        )
+      );
+      return;
+    }
+    filtered.forEach((profile) => results.appendChild(authorProfileCard(profile)));
+  }
+
+  function loadProfiles() {
+    loadError = null;
+    summary.textContent = 'Загружаем авторов…';
+    clear(results);
+    supabase
+      .from('author_profiles')
+      .select(PUBLIC_PROFILE_FIELDS)
+      .eq('is_public', true)
+      .order('name')
+      .then(({ data, error }) => {
+        if (error) throw error;
+        profiles = data || [];
+        const customRoles = profiles
+          .map((profile) => profile.role?.trim())
+          .filter((value) => value && !roleSuggestions.includes(value))
+          .sort((left, right) => left.localeCompare(right, 'ru'));
+        role.replaceChildren(
+          h('option', { value: '' }, 'Любая роль'),
+          ...[...roleSuggestions, ...new Set(customRoles)].map((value) => h('option', { value }, value))
+        );
+        paint();
+      })
+      .catch((error) => {
+        loadError = error;
+        paint();
+      });
+  }
+
+  loadProfiles();
+
   return page;
 }
 
 export function renderAuthor(route) {
-  const author = authorById(route.parts[1]);
-  if (!author) {
-    return h(
-      'div',
-      { class: 'page page-author' },
-      h(
-        'div',
-        { class: 'container empty-state empty-state-page' },
-        h('span', { class: 'empty-icon' }, icon('users', { size: 26 })),
-        h('h1', {}, 'Автор не найден'),
-        h('p', {}, 'Вернитесь к списку авторов.'),
-        h('a', { class: 'btn btn-primary', href: '#/authors' }, 'К авторам')
-      )
-    );
-  }
-
-  setMeta(author.name, `${author.name} — ${author.role}. Материалы Artiflex.`);
-  const items = authorMaterials(author.id);
-  const authorPacks = packs.filter((p) => p.authorId === author.id);
   const page = h('div', { class: 'page page-author' });
   const container = h('div', { class: 'container' });
-
-  container.appendChild(
-    h(
-      'nav',
-      { class: 'breadcrumbs', 'aria-label': 'Хлебные крошки' },
-      h('a', { href: '#/authors' }, 'Авторы'),
-      icon('chevron-right', { size: 13 }),
-      h('span', {}, author.name)
-    )
-  );
-
-  const hero = h(
-    'header',
-    { class: 'author-hero', style: { '--author-accent': author.accent } },
-    h('div', { class: 'author-hero-pattern', 'aria-hidden': 'true' }),
-    h(
-      'div',
-      { class: 'author-hero-main' },
-      h('span', { class: 'author-hero-avatar', html: avatarSvg(author) }),
-      h(
-        'div',
-        { class: 'author-hero-copy' },
-        h(
-          'div',
-          { class: 'author-name-row' },
-          h('h1', {}, author.name)
-        ),
-        h('span', { class: 'author-handle' }, `@${author.handle}`),
-        h('p', { class: 'author-role-line' }, author.role),
-        h('p', { class: 'author-bio-line' }, author.bio),
-        h(
-          'ul',
-          { class: 'tag-list' },
-          author.expertise.map((tag) => h('li', { class: 'tag' }, tag))
-        ),
-        h(
-          'div',
-          { class: 'author-hero-stats' },
-          stat(items.length, plural(items.length, ['материал', 'материала', 'материалов'])),
-          stat(authorPacks.length, plural(authorPacks.length, ['комплект', 'комплекта', 'комплектов'])),
-          stat(author.followers.toLocaleString('ru-RU'), 'читателей'),
-          h(
-            'span',
-            { class: 'author-location' },
-            icon('info', { size: 14 }),
-            `${author.location} · с ${author.since}`
-          )
-        )
-      ),
-      h(
-        'div',
-        { class: 'author-hero-actions' },
-        h(
-          'button',
-          {
-            class: 'btn btn-secondary',
-            type: 'button',
-            onclick: () => {
-              const el = document.getElementById('author-materials');
-              if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 88, behavior: 'smooth' });
-            }
-          },
-          'Материалы',
-          icon('arrow-down', { size: 15 })
-        ),
-        h(
-          'a',
-          {
-            class: 'btn btn-ghost',
-            href: `mailto:hello@artiflex.example?subject=${encodeURIComponent(`Письмо автору: ${author.name}`)}`
-          },
-          'Написать',
-          icon('arrow-up-right', { size: 15 })
-        )
-      )
-    )
-  );
-
-  container.appendChild(hero);
-
-  const materialsSection = h(
-    'section',
-    { class: 'author-materials', id: 'author-materials' },
-    h(
-      'div',
-      { class: 'section-head section-head-tight' },
-      h('div', {}, h('span', { class: 'kicker' }, 'Материалы'), h('h2', {}, `От ${author.name}`)),
-      h('a', { class: 'section-link', href: '#/catalog' }, 'В каталог', icon('arrow-right', { size: 16 }))
-    ),
-    h('div', { class: 'material-grid' }, items.map((m) => materialCard(m)))
-  );
-  container.appendChild(materialsSection);
-
-  if (authorPacks.length) {
-    container.appendChild(
-      h(
-        'section',
-        { class: 'author-packs' },
-        h(
-          'div',
-          { class: 'section-head section-head-tight' },
-          h('div', {}, h('span', { class: 'kicker' }, 'Комплекты'), h('h2', {}, 'Собрано в процесс'))
-        ),
-        h('div', { class: 'packs-grid' }, authorPacks.map((p) => packCard(p)))
-      )
-    );
-  }
-
+  const content = emptyState('Загружаем профиль…', '');
+  container.appendChild(content);
   page.appendChild(container);
+  setMeta('Профиль автора', 'Публичный профиль автора Artiflex.');
+
+  supabase
+    .from('author_profiles')
+    .select(PUBLIC_PROFILE_FIELDS)
+    .eq('user_id', route.parts[1])
+    .eq('is_public', true)
+    .maybeSingle()
+    .then(({ data, error }) => {
+      if (error) throw error;
+      content.replaceWith(data ? authorProfileDetails(data) : emptyState('Автор не найден', 'Профиль скрыт или больше не существует.'));
+    })
+    .catch(() => {
+      content.replaceWith(emptyState('Не удалось загрузить профиль', 'Проверь интернет и попробуй ещё раз.'));
+    });
   return page;
 }
 
-function stat(value, label) {
-  return h('span', { class: 'author-hero-stat' }, h('strong', {}, String(value)), h('span', {}, label));
+function filterField(label, input) {
+  return h('label', { class: 'authors-filter-field' }, h('span', {}, label), input);
+}
+
+function authorProfileCard(profile) {
+  const ratingLabel = profile.rating === null ? 'Без оценки' : `${Number(profile.rating).toFixed(1)} / 5`;
+  return h(
+    'a',
+    { class: 'author-card', href: `#/authors/${encodeURIComponent(profile.user_id)}` },
+    h('div', { class: 'author-card-top' }, h('span', { class: 'author-card-avatar' }, icon('user', { size: 22 })),
+      h(
+        'div',
+        { class: 'author-card-id' },
+        h('h3', {}, profile.name),
+        h('span', { class: 'author-handle' }, `@${profile.handle}`),
+        h('span', { class: 'author-role' }, profile.role)
+      )
+    ),
+    profile.bio ? h('p', { class: 'author-bio' }, profile.bio) : null,
+    h(
+      'div',
+      { class: 'author-card-foot' },
+      h('span', { class: 'author-stat' }, profile.city || 'Город не указан'),
+      h('span', { class: 'meta-dot' }),
+      h('span', { class: 'author-stat' }, `Рейтинг ${ratingLabel}`),
+      h('span', { class: 'author-open' }, icon('arrow-up-right', { size: 15 }))
+    )
+  );
+}
+
+function authorProfileDetails(profile) {
+  const ratingLabel = profile.rating === null ? 'Пока нет оценок' : `${Number(profile.rating).toFixed(1)} из 5`;
+  return h(
+    'section',
+    { class: 'author-profile-details' },
+    h('a', { class: 'section-link', href: '#/authors' }, icon('arrow-left', { size: 15 }), 'К поиску авторов'),
+    h('div', { class: 'author-profile-heading' }, h('h1', {}, profile.name), h('span', { class: 'author-handle' }, `@${profile.handle}`)),
+    h('p', { class: 'author-role-line' }, profile.role),
+    profile.city ? h('p', { class: 'author-profile-city' }, profile.city) : null,
+    profile.bio ? h('p', { class: 'author-bio-line' }, profile.bio) : null,
+    h('p', { class: 'author-profile-rating' }, `Рейтинг: ${ratingLabel}`)
+  );
+}
+
+function emptyState(title, message, action = null) {
+  return h(
+    'div',
+    { class: 'empty-state' },
+    h('span', { class: 'empty-icon' }, icon('users', { size: 26 })),
+    h('h3', {}, title),
+    message ? h('p', {}, message) : null,
+    action ? h('a', { class: 'btn btn-secondary', href: action.href }, action.label) : null
+  );
 }

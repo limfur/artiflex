@@ -125,7 +125,7 @@ export function renderSidebar() {
     'a',
     { class: 'sidebar-cta', href: '#/studio', 'data-nav': 'studio', 'data-tour': 'studio' },
     icon('pencil', { size: 16 }),
-    'Создать материал'
+    'Создать черновик'
   );
 
   const foot = h(
@@ -137,7 +137,7 @@ export function renderSidebar() {
       h('span', { class: 'sidebar-theme-label' }, 'Оформление'),
       themeButton()
     ),
-    h('span', { class: 'sidebar-note mono-note' }, 'Демо · данные локально')
+    h('span', { class: 'sidebar-note mono-note' }, 'Синхронизация после входа')
   );
 
   const profile = store.profile;
@@ -252,8 +252,8 @@ export function renderFooter() {
       'div',
       { class: 'footer-brand' },
       brandBlock(),
-      h('p', { class: 'footer-lead' }, 'Библиотека технических знаний для художников, которые работают с печатью, правом и производством.'),
-      h('p', { class: 'footer-note mono-note' }, 'Демо-интерфейс · данные хранятся локально')
+      h('p', { class: 'footer-lead' }, 'Каталог авторов и библиотека технических знаний для художников, которые работают с печатью, правом и производством.'),
+      h('p', { class: 'footer-note mono-note' }, 'Войдите, чтобы синхронизировать личные данные между устройствами.')
     ),
     h(
       'div',
@@ -271,10 +271,8 @@ export function renderFooter() {
         ['Закладки', '#/bookmarks']
       ]),
       footerCol('Авторам', [
-        ['Студия материала', '#/studio'],
-        ['Как продавать', '#/packs'],
-        ['Обновления', '#/material/cmyk-bleed'],
-        ['Написать нам', 'mailto:hello@artiflex.example']
+        ['Создать черновик', '#/studio'],
+        ['Создать профиль', '#/profile']
       ])
     )
   );

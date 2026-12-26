@@ -34,7 +34,7 @@ export function renderSettings() {
       h(
         'p',
         { class: 'page-lead' },
-        'Валюта, интересы и обучение. Всё хранится в этом браузере — аккаунт и сервер не нужны.'
+        'Настройте валюту, темы и обучение под себя.'
       )
     ),
     currencySection(settings),

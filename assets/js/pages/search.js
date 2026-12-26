@@ -261,8 +261,21 @@ function emptySearch(q) {
 }
 
 function discovery(input) {
-  const popular = ['вылеты', 'TAC', 'акрил 1688', 'ставка', 'договор', 'Procreate'];
   const wrap = h('div', { class: 'search-discovery' });
+  if (!materials.length) {
+    wrap.appendChild(
+      h(
+        'div',
+        { class: 'empty-state' },
+        h('span', { class: 'empty-icon' }, icon('search', { size: 26 })),
+        h('h2', {}, 'Пока нечего искать'),
+        h('p', {}, 'Когда появятся авторы и материалы, их можно будет найти здесь.'),
+        h('a', { class: 'btn btn-primary', href: '#/authors' }, 'Найти автора')
+      )
+    );
+    return wrap;
+  }
+  const popular = ['вылеты', 'TAC', 'акрил 1688', 'ставка', 'договор', 'Procreate'];
 
   const recents = store.recents();
   if (recents.length) {

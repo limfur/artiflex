@@ -12,6 +12,21 @@ export function renderPacks() {
   const page = h('div', { class: 'page page-packs' });
   const container = h('div', { class: 'container' });
 
+  if (!packs.length) {
+    container.append(
+      h('header', { class: 'page-head packs-head' }, h('h1', {}, 'Комплекты')),
+      h(
+        'div',
+        { class: 'empty-state empty-state-page' },
+        h('span', { class: 'empty-icon' }, icon('package', { size: 26 })),
+        h('h2', {}, 'Пока пусто'),
+        h('p', {}, 'Здесь появятся подборки после наполнения каталога материалами.')
+      )
+    );
+    page.appendChild(container);
+    return page;
+  }
+
   container.appendChild(
     h(
       'header',
