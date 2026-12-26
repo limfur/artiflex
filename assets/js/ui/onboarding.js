@@ -4,6 +4,7 @@ import { logoSvg } from '../art.js';
 import { store } from '../store.js';
 import { topics } from '../data.js';
 import { showToast } from './toast.js';
+import { supabase } from '../supabase.js';
 
 const LEVELS = [
   { value: 'База', label: 'База', hint: 'Начать с основ' },
@@ -131,8 +132,14 @@ export function startOnboarding() {
     const nameInput = textField('Как вас зовут', profile.name === 'Ваш профиль' ? '' : profile.name, 'Имя или псевдоним', 40);
     const handleInput = textField('Ник', profile.handle === 'you' ? '' : profile.handle, 'nickname', 24, '@');
     const roleInput = textField('Роль', profile.role === 'Художник · демо' ? '' : profile.role, 'Например: иллюстратор и мерчедел', 60);
-    const error = h('p', { class: 'onboard-error', hidden: '' }, 'Напишите имя — так проще обращаться.');
-    const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Создать локальный профиль', icon('arrow-right', { size: 16 }));
+    const emailInput = textField('Почта', '', 'you@example.com', 120);
+    emailInput.input.type = 'email';
+    emailInput.input.autocomplete = 'email';
+    const passwordInput = textField('Пароль', '', 'Минимум 6 символов', 72);
+    passwordInput.input.type = 'password';
+    passwordInput.input.autocomplete = 'new-password';
+    const error = h('p', { class: 'onboard-error', hidden: '' }, 'Заполните имя, почту и пароль.');
+    const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Создать аккаунт', icon('arrow-right', { size: 16 }));
     const skip = h(
       'button',
       { class: 'onboard-skip', type: 'button' },
@@ -147,32 +154,62 @@ export function startOnboarding() {
       h(
         'p',
         { class: 'onboard-lead' },
-        'Это имитация регистрации: почта и пароль не нужны. Имя, ник и роль сохранятся только в этом браузере.'
+        'Создайте аккаунт для сохранения профиля в Supabase. Пока данные библиотеки остаются в браузере.'
       ),
       nameInput.field,
       handleInput.field,
       roleInput.field,
+      emailInput.field,
+      passwordInput.field,
       error,
       h('div', { class: 'onboard-actions' }, submit),
       skip,
       h(
         'p',
         { class: 'onboard-note mono-note' },
-        'Аккаунт не создаётся. В продакшене здесь будет сервер и проверка прав.'
+        'Аккаунт создаётся в Supabase. Личные записи пока остаются только в браузере.'
       )
     );
 
-    form.addEventListener('submit', (event) => {
+    form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const name = nameInput.input.value.trim();
-      if (name.length < 2) {
+      const email = emailInput.input.value.trim();
+      const password = passwordInput.input.value;
+      if (name.length < 2 || !email || password.length < 6) {
         error.hidden = false;
-        nameInput.input.focus();
+        error.textContent = 'Введите имя, корректную почту и пароль минимум из 6 символов.';
+        (name.length < 2 ? nameInput.input : !email ? emailInput.input : passwordInput.input).focus();
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = 'Создаём аккаунт…';
+      const { data, error: authError } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+          data: {
+            name,
+            handle: handleInput.input.value,
+            role: roleInput.input.value
+          }
+        }
+      });
+      submit.disabled = false;
+      submit.replaceChildren(document.createTextNode('Создать аккаунт'), icon('arrow-right', { size: 16 }));
+      if (authError) {
+        error.hidden = false;
+        error.textContent = authError.message;
         return;
       }
       store.updateProfile({ name, handle: handleInput.input.value, role: roleInput.input.value });
       store.updateSettings({ registered: true });
-      showToast(`Профиль «${name}» создан локально`, { tone: 'success' });
+      if (data.session) {
+        showToast(`Аккаунт «${email}» создан`, { tone: 'success' });
+      } else {
+        showToast('Аккаунт создан — подтвердите почту по ссылке', { tone: 'success' });
+      }
       paintPreferences();
     });
     skip.addEventListener('click', () => {

@@ -64,6 +64,15 @@ python -m http.server 4173
 
 Затем откройте `http://localhost:4173`.
 
+## Публикация на GitHub Pages
+
+Сайт разворачивается через GitHub Actions:
+
+1. В настройках репозитория откройте **Settings → Pages**.
+2. В разделе **Build and deployment** выберите **GitHub Actions**.
+3. Объедините изменения ветки в `main` или запустите workflow вручную.
+4. В Supabase откройте **Authentication → URL Configuration** и добавьте адрес сайта, например `https://limfur.github.io/artiflex/`, в **Site URL** и **Redirect URLs**.
+
 ## Структура
 
 ```text
