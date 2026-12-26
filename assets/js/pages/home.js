@@ -5,19 +5,47 @@ import { materialCard, topicTile } from '../ui/cards.js';
 import { topics, featuredMaterials, principles, materials } from '../data.js';
 import { navigate } from '../router.js';
 import { store } from '../store.js';
+import { openAuthDialog } from '../ui/auth.js';
 
 export function renderHome() {
   setMeta(
     'Библиотека технических знаний',
-    'Artiflex — библиотека, где художники публикуют и продают технические знания: препресс, производство мерча, юридические документы, ставки и софт.',
+    'Artiflex — каталог авторов и библиотека технических знаний для художников: препресс, производство мерча, договоры, ставки и софт.',
   );
 
   const page = h('div', { class: 'page page-home' });
+  if (!materials.length) {
+    page.appendChild(emptyHomeSection());
+    return page;
+  }
   page.append(heroSection());
   const forYou = forYouSection();
   if (forYou) page.append(forYou);
   page.append(featuredSection(), topicsSection(), authorsSection(), principlesSection());
   return page;
+}
+
+function emptyHomeSection() {
+  return h(
+    'section',
+    { class: 'home-hero home-empty' },
+    h(
+      'div',
+      { class: 'container home-hero-inner' },
+      h('h1', { class: 'home-hero-title' }, 'Artiflex начинается с тебя.'),
+      h(
+        'p',
+        { class: 'home-hero-lead' },
+        'Библиотека пока пустая. Создай профиль автора или найди тех, кто уже открыл свой.'
+      ),
+      h(
+        'div',
+        { class: 'authors-cta-actions' },
+        h('button', { class: 'btn btn-primary', type: 'button', onclick: () => openAuthDialog('register') }, 'Войти или зарегистрироваться'),
+        h('a', { class: 'btn btn-secondary', href: '#/authors' }, 'Найти автора')
+      )
+    )
+  );
 }
 
 function forYouSection() {

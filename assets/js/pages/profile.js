@@ -2,12 +2,13 @@ import { h, plural, setMeta, formatDate } from '../utils.js';
 import { icon } from '../icons.js';
 import { avatarSvg, materialCoverSvg } from '../art.js';
 import { store, PROFILE_ACCENTS, PROFILE_COVERS } from '../store.js';
-import { materials, materialById, topicById } from '../data.js';
+import { materials, materialById, topicById, roleSuggestions } from '../data.js';
 import { materialCard, emptyState } from '../ui/cards.js';
 import { FONT_LABELS } from '../ui/blocks.js';
 import { showToast } from '../ui/toast.js';
 import { supabase, getSession } from '../supabase.js';
 import { flushCloudSync, getSyncStatus } from '../sync.js';
+import { openAuthDialog } from '../ui/auth.js';
 
 const accentNames = {
   '#8b5cf6': 'Фиолетовый',
@@ -142,7 +143,7 @@ export function renderProfile() {
       emptyState({
         icon: 'bookmark',
         title: 'Профиль пока пустой',
-        text: 'Сохраняйте материалы, собирайте паки, размечайте статьи и создавайте черновики. Войдите, чтобы синхронизировать их между устройствами.',
+        text: 'Сохраняйте материалы, создавайте подборки и черновики. Войдите, чтобы синхронизировать их между устройствами.',
         action: { href: '#/catalog', label: 'Открыть каталог' }
       })
     );
@@ -215,7 +216,7 @@ function profileEditor(profile) {
 
   const nameInput = fieldInput({ name: 'name', value: profile.name, maxlength: 40, placeholder: 'Как вас зовут' });
   const handleInput = fieldInput({ name: 'handle', value: profile.handle, maxlength: 24, placeholder: 'nickname' });
-  const roleInput = fieldInput({ name: 'role', value: profile.role, maxlength: 60, placeholder: 'Чем вы занимаетесь' });
+  const roleInput = fieldInput({ name: 'role', value: profile.role, maxlength: 60, placeholder: 'Например, иллюстратор', list: 'artiflex-role-suggestions' });
   const cityInput = fieldInput({ name: 'city', value: profile.city, maxlength: 40, placeholder: 'Город' });
   const bioInput = h('textarea', {
     class: 'profile-input profile-textarea',
@@ -225,6 +226,9 @@ function profileEditor(profile) {
     placeholder: 'Пара строк о себе'
   });
   bioInput.value = profile.bio;
+  const showInDirectory = h('input', { class: 'profile-directory-checkbox', type: 'checkbox' });
+  showInDirectory.checked = profile.showInDirectory;
+  const roleDatalist = h('datalist', { id: 'artiflex-role-suggestions' }, roleSuggestions.map((role) => h('option', { value: role })));
 
   const accentWrap = h('div', { class: 'profile-swatches' });
   PROFILE_ACCENTS.forEach((color) => {
@@ -275,8 +279,15 @@ function profileEditor(profile) {
     field('Имя', nameInput),
     field('Ник', handleInput, '@'),
     field('Роль', roleInput),
+    roleDatalist,
     field('Город', cityInput),
     h('div', { class: 'profile-field profile-field-wide' }, h('label', {}, 'О себе'), bioInput),
+    h(
+      'label',
+      { class: 'profile-directory-option profile-field-wide' },
+      showInDirectory,
+      h('span', {}, 'Показывать мой профиль в поиске авторов')
+    ),
     h(
       'div',
       { class: 'profile-field profile-field-wide' },
@@ -305,6 +316,7 @@ function profileEditor(profile) {
       role: roleInput.value,
       city: cityInput.value,
       bio: bioInput.value,
+      showInDirectory: showInDirectory.checked,
       accent,
       cover
     });
@@ -339,71 +351,22 @@ function authSection() {
     h(
       'div',
       { class: 'section-head section-head-tight' },
-      h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
+      h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Вход и синхронизация'))
     )
   );
-
+  const heading = section.firstChild;
   const syncStatus = h('p', { class: 'profile-auth-status', 'data-sync-status': '' }, 'Проверяем вход…');
-  section.appendChild(syncStatus);
-
-  const email = h('input', {
-    class: 'profile-input',
-    type: 'email',
-    placeholder: 'you@example.com',
-    autocomplete: 'email'
-  });
-  const password = h('input', {
-    class: 'profile-input',
-    type: 'password',
-    placeholder: 'Пароль',
-    autocomplete: 'current-password'
-  });
-  const error = h('p', { class: 'profile-auth-error', hidden: '' });
-  const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Войти');
-  const form = h(
-    'form',
-    { class: 'profile-auth-form' },
-    h('label', {}, h('span', {}, 'Почта'), email),
-    h('label', {}, h('span', {}, 'Пароль'), password),
-    error,
-    submit
-  );
-
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: email.value.trim(),
-        password: password.value
-      });
-      if (authError) throw authError;
-      showToast('Вход выполнен', { tone: 'success' });
-      paintSession(data.session);
-    } catch (authError) {
-      error.hidden = false;
-      error.textContent = authError.message;
-    } finally {
-      submit.disabled = false;
-    }
-  });
+  const signIn = h('button', { class: 'btn btn-primary', type: 'button' }, 'Войти или создать аккаунт');
+  signIn.addEventListener('click', () => openAuthDialog('register'));
 
   function paintSession(session) {
-    section.replaceChildren(
-      h(
-        'div',
-        { class: 'section-head section-head-tight' },
-        h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
-      )
-    );
+    section.replaceChildren(heading, syncStatus);
     if (!session) {
-      section.append(
-        syncStatus,
-        form
-      );
+      syncStatus.textContent = 'Войдите, чтобы синхронизировать данные между устройствами.';
+      section.appendChild(signIn);
       return;
     }
-    const emailAddress = session.user.email || 'Аккаунт Supabase';
+    const emailAddress = session.user.email || 'Аккаунт подключён';
     const logout = h('button', { class: 'btn btn-ghost', type: 'button' }, 'Выйти');
     logout.addEventListener('click', async () => {
       logout.disabled = true;
@@ -437,7 +400,11 @@ function authSection() {
 
   getSession()
     .then(paintSession)
-    .catch(() => paintSession(null));
+    .catch(() => {
+      paintSession(null);
+      syncStatus.textContent = 'Не удалось проверить вход. Попробуй обновить страницу.';
+      syncStatus.dataset.state = 'error';
+    });
 
   return section;
 }
@@ -537,7 +504,7 @@ function packsSection(packs) {
           'div',
           { class: 'pack-empty-text' },
           h('strong', {}, 'Паков пока нет'),
-          h('p', {}, 'Соберите купленные материалы в подборки: «Печать», «Клиенты», «Мерч». Название можно менять.')
+          h('p', {}, 'Создайте подборку и добавьте материалы, когда они появятся в каталоге.')
         ),
         h('button', { class: 'btn btn-secondary btn-sm', type: 'button', onclick: showForm }, 'Создать первый пак')
       )

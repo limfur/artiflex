@@ -17,3 +17,28 @@ export async function getSession() {
   return data.session;
 }
 
+export async function signInWithGoogle() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${window.location.origin}${window.location.pathname}`
+    }
+  });
+  if (error) throw error;
+}
+
+export function authErrorMessage(error) {
+  const message = String(error?.message || '');
+  const normalized = message.toLowerCase();
+  if (normalized.includes('email not confirmed')) {
+    return 'Подтверди почту по ссылке из письма. Проверь также папку «Спам».';
+  }
+  if (normalized.includes('invalid login credentials')) {
+    return 'Почта или пароль не подходят. Проверь данные или создай аккаунт.';
+  }
+  if (normalized.includes('provider is not enabled') || normalized.includes('unsupported provider')) {
+    return 'Вход через Google ещё не включён в настройках проекта.';
+  }
+  return message || 'Не удалось выполнить действие. Попробуй ещё раз.';
+}
+

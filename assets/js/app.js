@@ -17,7 +17,6 @@ import { renderDraft } from './pages/draft.js';
 import { renderSearch } from './pages/search.js';
 import { renderBookmarks } from './pages/bookmarks.js';
 import { renderNotFound } from './pages/notFound.js';
-import { initOnboarding } from './ui/onboarding.js';
 import { initCloudSync } from './sync.js';
 
 applyTheme(preferredTheme());
@@ -96,7 +95,6 @@ startRouter((route) => {
   renderRoute(route);
 });
 
-initOnboarding();
 
 document.addEventListener('click', (event) => {
   const searchTrigger = event.target.closest('[data-open-search]');

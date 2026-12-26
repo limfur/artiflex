@@ -53,9 +53,10 @@ function normalizeSettings(raw) {
 const defaultProfile = {
   name: 'Ваш профиль',
   handle: 'you',
-  role: 'Художник · демо',
+  role: 'Художник',
   city: 'Алматы',
-  bio: 'Локальный демо-профиль. Настройте имя, роль и оформление — всё останется в этом браузере.',
+  bio: 'Войдите, чтобы синхронизировать профиль и личные данные между устройствами.',
+  showInDirectory: false,
   accent: '#8b5cf6',
   cover: 'aurora'
 };
@@ -69,13 +70,17 @@ function cleanText(value, max, fallback) {
 function normalizeProfile(raw) {
   const profile = { ...defaultProfile };
   if (!raw || typeof raw !== 'object') return profile;
+  const bio = raw.bio === 'Локальный демо-профиль. Настройте имя, роль и оформление — всё останется в этом браузере.'
+    ? defaultProfile.bio
+    : raw.bio;
   profile.name = cleanText(raw.name, 40, defaultProfile.name);
   profile.handle = cleanText(raw.handle, 24, defaultProfile.handle)
     .replace(/^@+/, '')
     .replace(/[^\p{L}\p{N}_.-]+/gu, '_');
   profile.role = cleanText(raw.role, 60, defaultProfile.role);
   profile.city = cleanText(raw.city, 40, defaultProfile.city);
-  profile.bio = cleanText(raw.bio, 240, defaultProfile.bio);
+  profile.bio = cleanText(bio, 240, defaultProfile.bio);
+  profile.showInDirectory = Boolean(raw.showInDirectory);
   profile.accent = PROFILE_ACCENTS.includes(raw.accent) ? raw.accent : defaultProfile.accent;
   profile.cover = PROFILE_COVERS.includes(raw.cover) ? raw.cover : defaultProfile.cover;
   return profile;

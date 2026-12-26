@@ -2,9 +2,9 @@ import { h, clear, clamp, trapFocus } from '../utils.js';
 import { icon } from '../icons.js';
 import { logoSvg } from '../art.js';
 import { store } from '../store.js';
-import { topics } from '../data.js';
+import { topics, roleSuggestions } from '../data.js';
 import { showToast } from './toast.js';
-import { supabase } from '../supabase.js';
+import { supabase, signInWithGoogle, authErrorMessage } from '../supabase.js';
 
 const LEVELS = [
   { value: 'База', label: 'База', hint: 'Начать с основ' },
@@ -56,11 +56,6 @@ const topicIcon = (id) =>
     craft: 'palette',
     practice: 'battery'
   })[id] || 'grid';
-
-export function initOnboarding() {
-  if (store.settings.onboarded) return;
-  startOnboarding();
-}
 
 export function startOnboarding() {
   closeFlow();
@@ -131,7 +126,13 @@ export function startOnboarding() {
     paintSteps();
     const nameInput = textField('Как вас зовут', profile.name === 'Ваш профиль' ? '' : profile.name, 'Имя или псевдоним', 40);
     const handleInput = textField('Ник', profile.handle === 'you' ? '' : profile.handle, 'nickname', 24, '@');
-    const roleInput = textField('Роль', profile.role === 'Художник · демо' ? '' : profile.role, 'Например: иллюстратор и мерчедел', 60);
+    const roleInput = textField('Роль', profile.role === 'Художник' ? '' : profile.role, 'Например: иллюстратор', 60);
+    roleInput.input.setAttribute('list', 'artiflex-role-suggestions');
+    const roleDatalist = h(
+      'datalist',
+      { id: 'artiflex-role-suggestions' },
+      roleSuggestions.map((role) => h('option', { value: role }))
+    );
     const emailInput = textField('Почта', '', 'you@example.com', 120);
     emailInput.input.type = 'email';
     emailInput.input.autocomplete = 'email';
@@ -140,6 +141,14 @@ export function startOnboarding() {
     passwordInput.input.autocomplete = 'new-password';
     const error = h('p', { class: 'onboard-error', hidden: '' }, 'Заполните имя, почту и пароль.');
     const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Создать аккаунт', icon('arrow-right', { size: 16 }));
+    const google = h('button', { class: 'btn btn-secondary btn-block onboard-google', type: 'button' }, 'Продолжить с Google');
+    const directoryInput = h('input', { type: 'checkbox', class: 'onboard-directory-checkbox' });
+    const directoryLabel = h(
+      'label',
+      { class: 'onboard-directory-option' },
+      directoryInput,
+      h('span', {}, 'Показывать мой профиль в поиске авторов')
+    );
     const skip = h(
       'button',
       { class: 'onboard-skip', type: 'button' },
@@ -159,9 +168,13 @@ export function startOnboarding() {
       nameInput.field,
       handleInput.field,
       roleInput.field,
+      roleDatalist,
+      directoryLabel,
       emailInput.field,
       passwordInput.field,
       error,
+      google,
+      h('div', { class: 'onboard-auth-divider' }, h('span', {}, 'или по почте')),
       h('div', { class: 'onboard-actions' }, submit),
       skip,
       h(
@@ -170,6 +183,24 @@ export function startOnboarding() {
         'Войдите в этот аккаунт на другом устройстве, чтобы увидеть свои данные.'
       )
     );
+
+    google.addEventListener('click', async () => {
+      google.disabled = true;
+      error.hidden = true;
+      try {
+        store.updateProfile({
+          name: nameInput.input.value.trim() || profile.name,
+          handle: handleInput.input.value.trim() || profile.handle,
+          role: roleInput.input.value.trim() || profile.role,
+          showInDirectory: directoryInput.checked
+        });
+        await signInWithGoogle();
+      } catch (authError) {
+        error.hidden = false;
+        error.textContent = authErrorMessage(authError);
+        google.disabled = false;
+      }
+    });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
@@ -198,7 +229,12 @@ export function startOnboarding() {
           }
         });
         if (authError) throw authError;
-        store.updateProfile({ name, handle: handleInput.input.value, role: roleInput.input.value });
+        store.updateProfile({
+          name,
+          handle: handleInput.input.value,
+          role: roleInput.input.value,
+          showInDirectory: directoryInput.checked
+        });
         store.updateSettings({ registered: true });
         if (data.session) {
           showToast(`Аккаунт «${email}» создан`, { tone: 'success' });
@@ -208,7 +244,7 @@ export function startOnboarding() {
         paintPreferences();
       } catch (authError) {
         error.hidden = false;
-        error.textContent = authError.message;
+        error.textContent = authErrorMessage(authError);
       } finally {
         submit.disabled = false;
         submit.replaceChildren(document.createTextNode('Создать аккаунт'), icon('arrow-right', { size: 16 }));

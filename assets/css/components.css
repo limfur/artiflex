@@ -2205,13 +2205,15 @@ mark {
 }
 
 .overlay.is-visible .palette-panel,
-.overlay.is-visible .checkout-panel {
+.overlay.is-visible .checkout-panel,
+.overlay.is-visible .auth-panel {
   transform: translateY(0) scale(1);
   opacity: 1;
 }
 
 .palette-panel,
-.checkout-panel {
+.checkout-panel,
+.auth-panel {
   width: 100%;
   border: 1px solid var(--line-strong);
   border-radius: 18px;
@@ -2458,6 +2460,121 @@ mark {
   padding: 24px;
 }
 
+.auth-panel {
+  max-width: 420px;
+  padding: 24px;
+}
+
+.auth-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.auth-panel-title {
+  margin: 2px 0 0;
+  font-size: 25px;
+  letter-spacing: -0.035em;
+}
+
+.auth-panel-account {
+  margin: 8px 0 20px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.auth-panel-switch,
+.auth-panel-back,
+.auth-panel-reset {
+  color: var(--accent);
+}
+
+.auth-panel-google,
+.auth-panel-submit {
+  width: 100%;
+  justify-content: center;
+}
+
+.auth-panel-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.auth-panel-divider::before,
+.auth-panel-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+
+.auth-panel-form {
+  display: grid;
+  gap: 12px;
+}
+
+.auth-panel-form[hidden] {
+  display: none;
+}
+
+.auth-panel-label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.auth-panel-input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+
+.auth-panel-input:focus {
+  border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  outline-offset: 1px;
+}
+
+.auth-panel-email {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.auth-panel-password-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.auth-panel-message {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-panel-error {
+  color: var(--rose);
+}
+
+.auth-panel-notice {
+  color: var(--muted);
+}
+
 .checkout-head {
   display: flex;
   align-items: center;
@@ -2663,6 +2780,10 @@ mark {
   }
 
   .checkout-panel {
+    padding: 20px;
+  }
+
+  .auth-panel {
     padding: 20px;
   }
 

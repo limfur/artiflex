@@ -49,6 +49,10 @@ function openPanel(panel, focusEl) {
   });
 }
 
+export function openOverlayPanel(panel, focusEl) {
+  openPanel(panel, focusEl);
+}
+
 export function closeOverlay() {
   if (!overlay || overlay.hidden) return;
   const token = ++epoch;

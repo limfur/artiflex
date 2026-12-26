@@ -35,10 +35,35 @@ async function saveSnapshot(userId, snapshot) {
   lastCloudUpdate = Date.parse(data.updated_at) || Date.now();
 }
 
+async function savePublicProfile(userId, profile) {
+  if (!profile.showInDirectory) {
+    const { error } = await supabase
+      .from('author_profiles')
+      .delete()
+      .eq('user_id', userId);
+    if (error) throw error;
+    return;
+  }
+
+  const { error } = await supabase
+    .from('author_profiles')
+    .upsert({
+      user_id: userId,
+      name: profile.name,
+      handle: profile.handle,
+      role: profile.role,
+      city: profile.city,
+      bio: profile.bio,
+      is_public: true
+    }, { onConflict: 'user_id' });
+  if (error) throw error;
+}
+
 async function saveCurrentSnapshot() {
   if (!activeUserId) return;
   const userId = activeUserId;
   await saveSnapshot(userId, store.snapshot());
+  await savePublicProfile(userId, store.profile);
   if (activeUserId === userId) setSyncStatus('synced', 'Все изменения синхронизированы.');
 }
 
@@ -121,7 +146,22 @@ function subscribeToChanges(userId) {
     });
 }
 
-async function activateAccount(userId) {
+function applyAuthProfile(user) {
+  const metadata = user?.user_metadata || {};
+  const profile = store.profile;
+  const patch = {};
+  const name = metadata.full_name || metadata.name;
+  const handle = metadata.user_name || metadata.preferred_username;
+  if (profile.name === 'Ваш профиль' && typeof name === 'string') patch.name = name;
+  if (profile.handle === 'you' && typeof handle === 'string') patch.handle = handle;
+  if (Object.keys(patch).length) {
+    store.updateProfile(patch);
+    return true;
+  }
+  return false;
+}
+
+async function activateAccount(userId, user) {
   if (activeUserId === userId) return;
   const version = ++loadVersion;
   window.clearTimeout(pendingSaveTimer);
@@ -190,10 +230,12 @@ async function activateAccount(userId) {
       await saveSnapshot(userId, store.snapshot());
     }
     if (activeUserId !== userId || version !== loadVersion) return;
+    if (applyAuthProfile(user)) await saveSnapshot(userId, store.snapshot());
+    await savePublicProfile(userId, store.profile);
     subscribeToChanges(userId);
     setSyncStatus('synced', 'Синхронизация между устройствами включена.');
   } catch (error) {
-    setSyncStatus('error', `Не удалось синхронизировать данные: ${error.message}. Проверьте SQL-настройку Supabase.`);
+    setSyncStatus('error', `Не удалось синхронизировать данные: ${error.message}. Проверьте настройки синхронизации.`);
   } finally {
     if (version === loadVersion) {
       loadingUserData = false;
@@ -206,13 +248,13 @@ export function initCloudSync() {
   window.addEventListener('artiflex:store', scheduleSave);
   supabase.auth.onAuthStateChange((_event, session) => {
     window.setTimeout(() => {
-      activateAccount(session?.user?.id || null).catch((error) => {
+      activateAccount(session?.user?.id || null, session?.user || null).catch((error) => {
         setSyncStatus('error', `Не удалось подключить аккаунт: ${error.message}`);
       });
     }, 0);
   });
   getSession()
-    .then((session) => activateAccount(session?.user?.id || null))
+    .then((session) => activateAccount(session?.user?.id || null, session?.user || null))
     .catch((error) => setSyncStatus('error', `Не удалось проверить аккаунт: ${error.message}`));
 }
 
