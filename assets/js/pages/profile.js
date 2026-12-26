@@ -339,7 +339,7 @@ function authSection() {
     h(
       'div',
       { class: 'section-head section-head-tight' },
-      h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
+      h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Вход и синхронизация'))
     )
   );
 
@@ -393,7 +393,7 @@ function authSection() {
       h(
         'div',
         { class: 'section-head section-head-tight' },
-        h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
+        h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Вход и синхронизация'))
       )
     );
     if (!session) {
