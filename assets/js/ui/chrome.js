@@ -137,7 +137,7 @@ export function renderSidebar() {
       h('span', { class: 'sidebar-theme-label' }, 'Оформление'),
       themeButton()
     ),
-    h('span', { class: 'sidebar-note mono-note' }, 'Демо · данные локально')
+    h('span', { class: 'sidebar-note mono-note' }, 'Локально · синк с аккаунтом')
   );
 
   const profile = store.profile;
@@ -253,7 +253,7 @@ export function renderFooter() {
       { class: 'footer-brand' },
       brandBlock(),
       h('p', { class: 'footer-lead' }, 'Библиотека технических знаний для художников, которые работают с печатью, правом и производством.'),
-      h('p', { class: 'footer-note mono-note' }, 'Демо-интерфейс · данные хранятся локально')
+      h('p', { class: 'footer-note mono-note' }, 'Демо-интерфейс · синк через Supabase')
     ),
     h(
       'div',

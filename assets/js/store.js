@@ -55,7 +55,7 @@ const defaultProfile = {
   handle: 'you',
   role: 'Художник · демо',
   city: 'Алматы',
-  bio: 'Локальный демо-профиль. Настройте имя, роль и оформление — всё останется в этом браузере.',
+  bio: 'Профиль Artiflex. Настройте имя, роль и оформление — после входа всё синхронизируется с аккаунтом.',
   accent: '#8b5cf6',
   cover: 'aurora'
 };
@@ -277,8 +277,12 @@ function normalizeState(raw) {
 let state = read();
 
 function persist() {
-  storageSet(storageKey, state);
+  const ok = storageSet(storageKey, state);
+  if (!ok) {
+    window.dispatchEvent(new CustomEvent('artiflex:storage-error', { detail: { key: storageKey } }));
+  }
   window.dispatchEvent(new CustomEvent('artiflex:store', { detail: { ...state } }));
+  return ok;
 }
 
 export const store = {
@@ -290,19 +294,20 @@ export const store = {
     const nextKey = userId ? `${KEY}:user:${userId}` : KEY;
     if (nextKey === storageKey) return { previous, hasLocalData: true, data: previous };
     if (!storageSet(storageKey, state)) {
+      window.dispatchEvent(new CustomEvent('artiflex:storage-error', { detail: { key: storageKey } }));
       throw new Error('Не удалось сохранить данные в этом браузере перед сменой аккаунта.');
     }
     const savedData = storageGet(nextKey, null);
     storageKey = nextKey;
     state = read(storageKey);
     persist();
-    window.dispatchEvent(new Event('artiflex:sync-data'));
+    window.dispatchEvent(new CustomEvent('artiflex:sync-data', { detail: { reason: 'account' } }));
     return { previous, hasLocalData: savedData !== null, data: this.snapshot() };
   },
-  replaceSnapshot(data) {
+  replaceSnapshot(data, reason = 'remote') {
     state = normalizeState(data);
     persist();
-    window.dispatchEvent(new Event('artiflex:sync-data'));
+    window.dispatchEvent(new CustomEvent('artiflex:sync-data', { detail: { reason } }));
     return this.snapshot();
   },
   get profile() {

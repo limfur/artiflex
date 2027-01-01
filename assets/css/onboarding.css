@@ -269,6 +269,25 @@
   color: var(--ink);
 }
 
+.onboard-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.onboard-switch {
+  color: var(--accent-2);
+  text-decoration-color: color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+
+.onboard-notice {
+  margin: 0;
+  color: var(--green);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .onboard-note {
   color: var(--faint);
   font-size: 8.5px;

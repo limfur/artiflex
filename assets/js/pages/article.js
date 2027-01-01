@@ -711,7 +711,7 @@ function renderChecklist(material, block, startIndex) {
 function paywallCard(material) {
   const remaining = material.blocks
     .slice(4)
-    .filter((b) => b.type === 'h2')
+    .filter((b) => b.type === 'h2' && b.id !== 'sources')
     .map((b) => b.text);
   return h(
     'div',

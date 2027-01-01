@@ -5,9 +5,15 @@ const TABLE = 'user_data';
 
 let activeUserId;
 let loadingUserData = false;
+let cloudLoaded = false;
 let applyingRemoteData = false;
 let pendingLocalSnapshot = null;
+let hasOfflineEdits = false;
 let pendingSaveTimer = 0;
+let savingInFlight = false;
+let saveQueued = false;
+let activeSavePromise = null;
+let lastSyncedJson = '';
 let channel = null;
 let lastCloudUpdate = 0;
 let loadVersion = 0;
@@ -36,10 +42,38 @@ async function saveSnapshot(userId, snapshot) {
 }
 
 async function saveCurrentSnapshot() {
-  if (!activeUserId) return;
+  if (!activeUserId || !cloudLoaded) return;
+  if (savingInFlight) {
+    saveQueued = true;
+    if (activeSavePromise) await activeSavePromise;
+    return;
+  }
   const userId = activeUserId;
-  await saveSnapshot(userId, store.snapshot());
-  if (activeUserId === userId) setSyncStatus('synced', 'Все изменения синхронизированы.');
+  const snapshot = store.snapshot();
+  const serialized = JSON.stringify(snapshot);
+  if (serialized === lastSyncedJson) {
+    if (activeUserId === userId) setSyncStatus('synced', 'Все изменения синхронизированы.');
+    return;
+  }
+  savingInFlight = true;
+  const run = (async () => {
+    try {
+      await saveSnapshot(userId, snapshot);
+      if (activeUserId === userId) {
+        lastSyncedJson = serialized;
+        setSyncStatus('synced', 'Все изменения синхронизированы.');
+      }
+    } finally {
+      savingInFlight = false;
+      activeSavePromise = null;
+      if (saveQueued && activeUserId === userId && cloudLoaded) {
+        saveQueued = false;
+        scheduleSave();
+      }
+    }
+  })();
+  activeSavePromise = run;
+  await run;
 }
 
 function scheduleSave() {
@@ -48,9 +82,18 @@ function scheduleSave() {
     pendingLocalSnapshot = store.snapshot();
     return;
   }
+  if (!cloudLoaded) {
+    hasOfflineEdits = true;
+    setSyncStatus(
+      'error',
+      'Облако ещё не загружено — изменения сохранены в браузере, чтобы не перезаписать аккаунт. Нажмите «Повторить».'
+    );
+    return;
+  }
   window.clearTimeout(pendingSaveTimer);
   setSyncStatus('saving', 'Сохраняем изменения в аккаунте…');
   pendingSaveTimer = window.setTimeout(() => {
+    pendingSaveTimer = 0;
     saveCurrentSnapshot().catch((error) => {
       setSyncStatus('error', `Не удалось синхронизировать: ${error.message}`);
     });
@@ -58,33 +101,35 @@ function scheduleSave() {
 }
 
 function mergeConcurrentChanges(remote, local) {
-  const merged = { ...remote, ...local };
-  merged.bookmarks = Array.from(new Set([...(remote.bookmarks || []), ...(local.bookmarks || [])]));
-  merged.unlocked = Array.from(new Set([...(remote.unlocked || []), ...(local.unlocked || [])]));
-  merged.recents = Array.from(new Set([...(local.recents || []), ...(remote.recents || [])])).slice(0, 6);
+  const safeRemote = remote && typeof remote === 'object' ? remote : {};
+  const safeLocal = local && typeof local === 'object' ? local : {};
+  const merged = { ...safeRemote, ...safeLocal };
+  merged.bookmarks = Array.from(new Set([...(safeRemote.bookmarks || []), ...(safeLocal.bookmarks || [])]));
+  merged.unlocked = Array.from(new Set([...(safeRemote.unlocked || []), ...(safeLocal.unlocked || [])]));
+  merged.recents = Array.from(new Set([...(safeLocal.recents || []), ...(safeRemote.recents || [])])).slice(0, 6);
 
-  merged.checklists = { ...(remote.checklists || {}) };
-  Object.entries(local.checklists || {}).forEach(([materialId, indexes]) => {
+  merged.checklists = { ...(safeRemote.checklists || {}) };
+  Object.entries(safeLocal.checklists || {}).forEach(([materialId, indexes]) => {
     merged.checklists[materialId] = Array.from(
       new Set([...(merged.checklists[materialId] || []), ...(indexes || [])])
     );
   });
 
-  const packs = new Map((remote.packs || []).map((item) => [item.id, item]));
-  (local.packs || []).forEach((item) => packs.set(item.id, item));
+  const packs = new Map((safeRemote.packs || []).map((item) => [item.id, item]));
+  (safeLocal.packs || []).forEach((item) => packs.set(item.id, item));
   merged.packs = Array.from(packs.values()).slice(0, 40);
 
-  merged.annotations = { ...(remote.annotations || {}) };
-  Object.entries(local.annotations || {}).forEach(([materialId, records]) => {
+  merged.annotations = { ...(safeRemote.annotations || {}) };
+  Object.entries(safeLocal.annotations || {}).forEach(([materialId, records]) => {
     const items = new Map(
       (merged.annotations[materialId] || []).map((item) => [`${item.id}:${item.block}:${item.start}:${item.end}`, item])
     );
-    records.forEach((item) => items.set(`${item.id}:${item.block}:${item.start}:${item.end}`, item));
+    (records || []).forEach((item) => items.set(`${item.id}:${item.block}:${item.start}:${item.end}`, item));
     merged.annotations[materialId] = Array.from(items.values()).slice(0, 400);
   });
 
-  const drafts = new Map((remote.drafts || []).map((item) => [item.id, item]));
-  (local.drafts || []).forEach((item) => {
+  const drafts = new Map((safeRemote.drafts || []).map((item) => [item.id, item]));
+  (safeLocal.drafts || []).forEach((item) => {
     const current = drafts.get(item.id);
     if (!current || Number(item.updatedAt) >= Number(current.updatedAt)) drafts.set(item.id, item);
   });
@@ -101,13 +146,20 @@ function subscribeToChanges(userId) {
       'postgres_changes',
       { event: '*', schema: 'public', table: TABLE, filter: `user_id=eq.${userId}` },
       (payload) => {
-        if (activeUserId !== userId || loadingUserData || pendingSaveTimer) return;
+        if (activeUserId !== userId || loadingUserData || !cloudLoaded || pendingSaveTimer || savingInFlight) return;
+        if (payload.eventType === 'DELETE' || !payload.new || !payload.new.updated_at) return;
         const updatedAt = Date.parse(payload.new.updated_at || '');
         if (!updatedAt || updatedAt <= lastCloudUpdate) return;
+        const incomingJson = JSON.stringify(payload.new.data || {});
+        if (incomingJson === lastSyncedJson) {
+          lastCloudUpdate = updatedAt;
+          return;
+        }
         applyingRemoteData = true;
         try {
-          store.replaceSnapshot(payload.new.data);
+          store.replaceSnapshot(payload.new.data, 'remote');
           lastCloudUpdate = updatedAt;
+          lastSyncedJson = JSON.stringify(store.snapshot());
           setSyncStatus('synced', 'Данные обновлены с другого устройства.');
         } finally {
           applyingRemoteData = false;
@@ -121,19 +173,27 @@ function subscribeToChanges(userId) {
     });
 }
 
-async function activateAccount(userId) {
-  if (activeUserId === userId) return;
+async function activateAccount(userId, options = {}) {
+  const isRetry = Boolean(options.force && activeUserId === userId);
+  if (!isRetry && activeUserId === userId) return;
   const version = ++loadVersion;
   window.clearTimeout(pendingSaveTimer);
   pendingSaveTimer = 0;
+  saveQueued = false;
   if (channel) {
     await supabase.removeChannel(channel);
     channel = null;
   }
+  if (version !== loadVersion) return;
 
   activeUserId = userId;
+  cloudLoaded = false;
   lastCloudUpdate = 0;
-  pendingLocalSnapshot = null;
+  lastSyncedJson = '';
+  const offlineSnapshot = isRetry && hasOfflineEdits ? store.snapshot() : null;
+  pendingLocalSnapshot = offlineSnapshot;
+  if (!isRetry) hasOfflineEdits = false;
+
   if (!userId) {
     loadingUserData = false;
     applyingRemoteData = true;
@@ -147,11 +207,16 @@ async function activateAccount(userId) {
   }
 
   let local;
-  applyingRemoteData = true;
-  try {
-    local = store.switchAccount(userId);
-  } finally {
-    applyingRemoteData = false;
+  if (isRetry) {
+    const snap = store.snapshot();
+    local = { previous: snap, hasLocalData: true, data: snap };
+  } else {
+    applyingRemoteData = true;
+    try {
+      local = store.switchAccount(userId);
+    } finally {
+      applyingRemoteData = false;
+    }
   }
   loadingUserData = true;
   setSyncStatus('loading', 'Загружаем данные аккаунта…');
@@ -171,29 +236,43 @@ async function activateAccount(userId) {
         : data.data;
       applyingRemoteData = true;
       try {
-        store.replaceSnapshot(nextData);
+        store.replaceSnapshot(nextData, isRetry ? 'remote' : 'account');
       } finally {
         applyingRemoteData = false;
       }
+      const normalized = store.snapshot();
       lastCloudUpdate = Date.parse(data.updated_at || '') || 0;
-      if (pendingLocalSnapshot) await saveSnapshot(userId, store.snapshot());
+      if (pendingLocalSnapshot) {
+        await saveSnapshot(userId, normalized);
+        lastSyncedJson = JSON.stringify(normalized);
+      } else {
+        lastSyncedJson = JSON.stringify(normalized);
+      }
     } else {
+      const baseData = local.hasLocalData ? local.data : local.previous;
       const initialData = pendingLocalSnapshot
-        ? mergeConcurrentChanges(local.hasLocalData ? local.data : local.previous, pendingLocalSnapshot)
-        : local.hasLocalData ? local.data : local.previous;
+        ? mergeConcurrentChanges(baseData, pendingLocalSnapshot)
+        : baseData;
       applyingRemoteData = true;
       try {
-        store.replaceSnapshot(initialData);
+        store.replaceSnapshot(initialData, isRetry ? 'remote' : 'account');
       } finally {
         applyingRemoteData = false;
       }
-      await saveSnapshot(userId, store.snapshot());
+      const normalized = store.snapshot();
+      await saveSnapshot(userId, normalized);
+      lastSyncedJson = JSON.stringify(normalized);
     }
     if (activeUserId !== userId || version !== loadVersion) return;
+    cloudLoaded = true;
+    hasOfflineEdits = false;
     subscribeToChanges(userId);
     setSyncStatus('synced', 'Синхронизация между устройствами включена.');
   } catch (error) {
-    setSyncStatus('error', `Не удалось синхронизировать данные: ${error.message}. Проверьте SQL-настройку Supabase.`);
+    if (activeUserId === userId && version === loadVersion) {
+      cloudLoaded = false;
+      setSyncStatus('error', `Не удалось синхронизировать данные: ${error.message}. Проверьте интернет и SQL-настройку Supabase.`);
+    }
   } finally {
     if (version === loadVersion) {
       loadingUserData = false;
@@ -202,9 +281,24 @@ async function activateAccount(userId) {
   }
 }
 
+export function retryCloudSync() {
+  if (!activeUserId) {
+    return getSession()
+      .then((session) => activateAccount(session?.user?.id || null, { force: true }))
+      .catch((error) => setSyncStatus('error', `Не удалось проверить аккаунт: ${error.message}`));
+  }
+  return activateAccount(activeUserId, { force: true });
+}
+
 export function initCloudSync() {
   window.addEventListener('artiflex:store', scheduleSave);
-  supabase.auth.onAuthStateChange((_event, session) => {
+  window.addEventListener('online', () => {
+    if (activeUserId && !cloudLoaded && !loadingUserData) {
+      retryCloudSync();
+    }
+  });
+  supabase.auth.onAuthStateChange((event, session) => {
+    window.dispatchEvent(new CustomEvent('artiflex:auth-event', { detail: { event, session } }));
     window.setTimeout(() => {
       activateAccount(session?.user?.id || null).catch((error) => {
         setSyncStatus('error', `Не удалось подключить аккаунт: ${error.message}`);
@@ -219,5 +313,5 @@ export function initCloudSync() {
 export async function flushCloudSync() {
   window.clearTimeout(pendingSaveTimer);
   pendingSaveTimer = 0;
-  if (activeUserId) await saveCurrentSnapshot();
+  if (activeUserId && cloudLoaded) await saveCurrentSnapshot();
 }

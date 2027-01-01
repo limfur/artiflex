@@ -6,8 +6,8 @@ import { materials, materialById, topicById } from '../data.js';
 import { materialCard, emptyState } from '../ui/cards.js';
 import { FONT_LABELS } from '../ui/blocks.js';
 import { showToast } from '../ui/toast.js';
-import { supabase, getSession } from '../supabase.js';
-import { flushCloudSync, getSyncStatus } from '../sync.js';
+import { supabase, getSession, translateAuthError } from '../supabase.js';
+import { flushCloudSync, getSyncStatus, retryCloudSync } from '../sync.js';
 
 const accentNames = {
   '#8b5cf6': 'Фиолетовый',
@@ -29,7 +29,7 @@ function checklistTotal(material) {
     .reduce((sum, block) => sum + block.items.length, 0);
 }
 
-export function renderProfile() {
+export function renderProfile(route = { query: {} }) {
   setMeta('Профиль', 'Профиль Artiflex: настройте имя, роль, аватар и обложку.');
   const profile = store.profile;
   const saved = store.bookmarks.map(materialById).filter(Boolean);
@@ -58,7 +58,7 @@ export function renderProfile() {
   });
   const editor = profileEditor(profile);
   container.append(hero, editor);
-  container.append(authSection());
+  container.append(authSection(route));
 
   container.appendChild(packsSection(myPacks));
 
@@ -131,7 +131,7 @@ export function renderProfile() {
         h(
           'p',
           { class: 'unlocked-note' },
-          'В демо доступ открывается локально. В продакшене доступ должен проверяться на сервере.'
+          'В демо доступ открывается на клиенте и синхронизируется с аккаунтом. В продакшене доступ должен проверяться на сервере.'
         )
       )
     );
@@ -332,75 +332,279 @@ function profileEditor(profile) {
   return section;
 }
 
-function authSection() {
-  const section = h(
-    'section',
-    { class: 'profile-section profile-auth' },
+function authSection(route = { query: {} }) {
+  const header = () =>
     h(
       'div',
       { class: 'section-head section-head-tight' },
       h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
-    )
+    );
+
+  const section = h('section', { class: 'profile-section profile-auth' }, header());
+
+  const initialStatus = getSyncStatus();
+  const syncStatus = h(
+    'p',
+    { class: 'profile-auth-status', 'data-sync-status': '', 'data-state': initialStatus.state },
+    initialStatus.message
   );
-
-  const syncStatus = h('p', { class: 'profile-auth-status', 'data-sync-status': '' }, 'Проверяем вход…');
-  section.appendChild(syncStatus);
-
-  const email = h('input', {
-    class: 'profile-input',
-    type: 'email',
-    placeholder: 'you@example.com',
-    autocomplete: 'email'
-  });
-  const password = h('input', {
-    class: 'profile-input',
-    type: 'password',
-    placeholder: 'Пароль',
-    autocomplete: 'current-password'
-  });
-  const error = h('p', { class: 'profile-auth-error', hidden: '' });
-  const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Войти');
-  const form = h(
-    'form',
-    { class: 'profile-auth-form' },
-    h('label', {}, h('span', {}, 'Почта'), email),
-    h('label', {}, h('span', {}, 'Пароль'), password),
-    error,
-    submit
+  const retryBtn = h(
+    'button',
+    {
+      class: 'btn btn-secondary btn-sm',
+      type: 'button',
+      'data-sync-retry': '',
+      hidden: initialStatus.state !== 'error',
+      onclick: async () => {
+        retryBtn.disabled = true;
+        try {
+          await retryCloudSync();
+        } finally {
+          retryBtn.disabled = false;
+        }
+      }
+    },
+    icon('refresh', { size: 14 }),
+    'Повторить'
   );
+  const statusRow = h('div', { class: 'profile-auth-status-row' }, syncStatus, retryBtn);
+  section.appendChild(statusRow);
 
-  form.addEventListener('submit', async (event) => {
-    event.preventDefault();
-    submit.disabled = true;
-    try {
-      const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email: email.value.trim(),
-        password: password.value
-      });
-      if (authError) throw authError;
-      showToast('Вход выполнен', { tone: 'success' });
-      paintSession(data.session);
-    } catch (authError) {
-      error.hidden = false;
-      error.textContent = authError.message;
-    } finally {
-      submit.disabled = false;
-    }
-  });
+  const redirectTo = `${window.location.origin}${window.location.pathname}`;
+  let mode = route && route.query && route.query.mode === 'reset' ? 'reset' : 'login';
 
-  function paintSession(session) {
-    section.replaceChildren(
-      h(
-        'div',
-        { class: 'section-head section-head-tight' },
-        h('div', {}, h('span', { class: 'kicker' }, 'Аккаунт'), h('h2', {}, 'Supabase'))
+  function buildGuestForm() {
+    const tabs = h(
+      'div',
+      { class: 'profile-auth-tabs', role: 'tablist', 'aria-label': 'Способ входа' },
+      [
+        ['login', 'Вход'],
+        ['signup', 'Регистрация'],
+        ['forgot', 'Сброс пароля']
+      ].map(([key, label]) =>
+        h(
+          'button',
+          {
+            class: `profile-auth-tab${mode === key ? ' is-active' : ''}`,
+            type: 'button',
+            role: 'tab',
+            'aria-selected': String(mode === key),
+            onclick: () => {
+              mode = key;
+              paintSession(null);
+            }
+          },
+          label
+        )
       )
     );
-    if (!session) {
-      section.append(
-        syncStatus,
-        form
+
+    const name = h('input', {
+      class: 'profile-input',
+      type: 'text',
+      maxlength: '40',
+      placeholder: 'Как вас зовут',
+      autocomplete: 'name'
+    });
+    const email = h('input', {
+      class: 'profile-input',
+      type: 'email',
+      placeholder: 'you@example.com',
+      autocomplete: 'email'
+    });
+    const password = h('input', {
+      class: 'profile-input',
+      type: 'password',
+      placeholder: mode === 'signup' ? 'Минимум 6 символов' : 'Пароль',
+      autocomplete: mode === 'signup' ? 'new-password' : 'current-password'
+    });
+    const error = h('p', { class: 'profile-auth-error', hidden: '' });
+    const notice = h('p', { class: 'profile-auth-notice', hidden: '' });
+    const submitLabel =
+      mode === 'signup' ? 'Создать аккаунт' : mode === 'forgot' ? 'Отправить ссылку' : 'Войти';
+    const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, submitLabel);
+
+    const form = h('form', { class: 'profile-auth-form' });
+    if (mode === 'signup') {
+      form.appendChild(h('label', { class: 'profile-auth-wide' }, h('span', {}, 'Имя'), name));
+    }
+    form.appendChild(h('label', { class: mode === 'forgot' ? 'profile-auth-wide' : '' }, h('span', {}, 'Почта'), email));
+    if (mode !== 'forgot') {
+      form.appendChild(h('label', {}, h('span', {}, 'Пароль'), password));
+    }
+    form.append(error, notice, submit);
+
+    if (mode === 'login') {
+      form.appendChild(
+        h(
+          'button',
+          {
+            class: 'profile-auth-link',
+            type: 'button',
+            onclick: () => {
+              mode = 'forgot';
+              paintSession(null);
+            }
+          },
+          'Забыли пароль?'
+        )
       );
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      error.hidden = true;
+      notice.hidden = true;
+      const emailValue = email.value.trim();
+      const passwordValue = password.value;
+      const nameValue = name.value.trim();
+
+      if (!emailValue) {
+        error.hidden = false;
+        error.textContent = 'Введите адрес электронной почты.';
+        email.focus();
+        return;
+      }
+      if (mode !== 'forgot' && passwordValue.length < 6) {
+        error.hidden = false;
+        error.textContent = 'Пароль должен быть не короче 6 символов.';
+        password.focus();
+        return;
+      }
+      if (mode === 'signup' && nameValue.length < 2) {
+        error.hidden = false;
+        error.textContent = 'Введите имя (минимум 2 символа).';
+        name.focus();
+        return;
+      }
+
+      submit.disabled = true;
+      try {
+        if (mode === 'login') {
+          const { data, error: authError } = await supabase.auth.signInWithPassword({
+            email: emailValue,
+            password: passwordValue
+          });
+          if (authError) throw authError;
+          showToast('Вход выполнен', { tone: 'success' });
+          paintSession(data.session);
+        } else if (mode === 'signup') {
+          const { data, error: authError } = await supabase.auth.signUp({
+            email: emailValue,
+            password: passwordValue,
+            options: {
+              emailRedirectTo: redirectTo,
+              data: { name: nameValue }
+            }
+          });
+          if (authError) throw authError;
+          store.updateProfile({ name: nameValue });
+          store.updateSettings({ registered: true });
+          if (data.session) {
+            showToast(`Аккаунт «${emailValue}» создан`, { tone: 'success' });
+            paintSession(data.session);
+          } else {
+            notice.hidden = false;
+            notice.textContent = `Письмо с подтверждением отправлено на ${emailValue}. Откройте ссылку, а затем войдите.`;
+            showToast('Проверьте почту для подтверждения аккаунта', { tone: 'success' });
+          }
+        } else {
+          const { error: authError } = await supabase.auth.resetPasswordForEmail(emailValue, { redirectTo });
+          if (authError) throw authError;
+          notice.hidden = false;
+          notice.textContent = `Если аккаунт ${emailValue} существует, на него отправлена ссылка для сброса пароля.`;
+          showToast('Ссылка для сброса пароля отправлена', { tone: 'success' });
+        }
+      } catch (authError) {
+        error.hidden = false;
+        error.textContent = translateAuthError(authError);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+
+    return h('div', { class: 'profile-auth-guest' }, tabs, form);
+  }
+
+  function buildResetForm(session) {
+    const password = h('input', {
+      class: 'profile-input',
+      type: 'password',
+      placeholder: 'Минимум 6 символов',
+      autocomplete: 'new-password'
+    });
+    const confirm = h('input', {
+      class: 'profile-input',
+      type: 'password',
+      placeholder: 'Повторите пароль',
+      autocomplete: 'new-password'
+    });
+    const error = h('p', { class: 'profile-auth-error', hidden: '' });
+    const submit = h('button', { class: 'btn btn-primary', type: 'submit' }, 'Сохранить новый пароль');
+    const cancel = h(
+      'button',
+      {
+        class: 'btn btn-ghost',
+        type: 'button',
+        onclick: () => {
+          mode = 'login';
+          window.history.replaceState(null, '', '#/profile');
+          paintSession(session);
+        }
+      },
+      'Отмена'
+    );
+    const form = h(
+      'form',
+      { class: 'profile-auth-form' },
+      h('p', { class: 'profile-auth-wide profile-auth-hint' }, 'Придумайте новый пароль для вашего аккаунта.'),
+      h('label', {}, h('span', {}, 'Новый пароль'), password),
+      h('label', {}, h('span', {}, 'Повторите пароль'), confirm),
+      error,
+      h('div', { class: 'profile-auth-actions profile-auth-wide' }, submit, cancel)
+    );
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      error.hidden = true;
+      if (password.value.length < 6) {
+        error.hidden = false;
+        error.textContent = 'Пароль должен быть не короче 6 символов.';
+        password.focus();
+        return;
+      }
+      if (password.value !== confirm.value) {
+        error.hidden = false;
+        error.textContent = 'Пароли не совпадают.';
+        confirm.focus();
+        return;
+      }
+      submit.disabled = true;
+      try {
+        const { error: updateError } = await supabase.auth.updateUser({ password: password.value });
+        if (updateError) throw updateError;
+        mode = 'login';
+        window.history.replaceState(null, '', '#/profile');
+        showToast('Пароль обновлён', { tone: 'success' });
+        paintSession(session);
+      } catch (updateError) {
+        error.hidden = false;
+        error.textContent = translateAuthError(updateError);
+      } finally {
+        submit.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  function paintSession(session) {
+    const status = getSyncStatus();
+    syncStatus.textContent = status.message;
+    syncStatus.dataset.state = status.state;
+    retryBtn.hidden = status.state !== 'error';
+
+    section.replaceChildren(header());
+    if (!session) {
+      section.append(statusRow, buildGuestForm());
       return;
     }
     const emailAddress = session.user.email || 'Аккаунт Supabase';
@@ -415,11 +619,12 @@ function authSection() {
         }
         const { error: signOutError } = await supabase.auth.signOut();
         if (signOutError) throw signOutError;
+        mode = 'login';
         showToast('Вы вышли из аккаунта', { tone: 'success' });
         paintSession(null);
       } catch (signOutError) {
         logout.disabled = false;
-        showToast(`Не удалось выйти: ${signOutError.message}`, { tone: 'warn' });
+        showToast(`Не удалось выйти: ${translateAuthError(signOutError)}`, { tone: 'warn' });
       }
     });
     section.append(
@@ -429,10 +634,12 @@ function authSection() {
         h('span', { class: 'profile-auth-email' }, emailAddress),
         h('span', { class: 'profile-auth-state' }, 'Аккаунт подключён'),
         logout
-      )
+      ),
+      statusRow
     );
-    syncStatus.textContent = getSyncStatus().message;
-    section.append(syncStatus);
+    if (mode === 'reset') {
+      section.appendChild(buildResetForm(session));
+    }
   }
 
   getSession()

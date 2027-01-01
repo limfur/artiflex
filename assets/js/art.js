@@ -5,7 +5,8 @@ export function avatarSvg(author) {
     .filter(Boolean)
     .map((w) => w[0])
     .slice(0, 2)
-    .join('');
+    .join('')
+    .toUpperCase();
   return `<svg class="avatar-svg" viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${escapeAttr(author.name)}">
     <rect width="160" height="160" rx="40" fill="${author.accent}"/>
     <text x="80" y="101" text-anchor="middle" font-family="'Manrope', sans-serif" font-size="54" font-weight="700" fill="#ffffff">${escapeXml(initials)}</text>

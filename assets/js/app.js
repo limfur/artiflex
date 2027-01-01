@@ -19,6 +19,7 @@ import { renderBookmarks } from './pages/bookmarks.js';
 import { renderNotFound } from './pages/notFound.js';
 import { initOnboarding } from './ui/onboarding.js';
 import { initCloudSync } from './sync.js';
+import { showToast } from './ui/toast.js';
 
 applyTheme(preferredTheme());
 initCloudSync();
@@ -35,6 +36,8 @@ app.append(shell, bottomNav);
 applyTheme(preferredTheme());
 
 let currentRoute = null;
+let pendingSyncRerender = false;
+let lastStorageToastAt = 0;
 
 function resolvePage(route) {
   if (route.path === '/') return renderHome();
@@ -45,7 +48,7 @@ function resolvePage(route) {
   if (route.parts[0] === 'pack') return renderMyPack(route);
   if (route.path === '/authors') return renderAuthors();
   if (route.parts[0] === 'authors') return renderAuthor(route);
-  if (route.path === '/profile') return renderProfile();
+  if (route.path === '/profile') return renderProfile(route);
   if (route.path === '/settings') return renderSettings();
   if (route.path === '/studio') return renderStudio(route);
   if (route.parts[0] === 'draft') return renderDraft(route);
@@ -57,6 +60,7 @@ function resolvePage(route) {
 function renderRoute(route, opts = {}) {
   cleanupArticle();
   currentRoute = route;
+  pendingSyncRerender = false;
   clear(main);
   let page;
   try {
@@ -143,6 +147,14 @@ function closeMobileMenu() {
   if (btn) btn.setAttribute('aria-expanded', 'false');
 }
 
+function isProtectedEditState() {
+  if (isTypingTarget(document.activeElement)) return true;
+  if (currentRoute && currentRoute.path === '/studio' && currentRoute.query && currentRoute.query.id) return true;
+  const profileEditor = document.getElementById('profile-editor');
+  if (profileEditor && !profileEditor.hidden) return true;
+  return false;
+}
+
 document.addEventListener('keydown', (event) => {
   const overlayOpen = document.querySelector('.overlay:not([hidden])');
   const guided = document.querySelector('.onboard-root, .tour-root');
@@ -163,6 +175,16 @@ document.addEventListener('keydown', (event) => {
   }
 });
 
+document.addEventListener('focusout', () => {
+  if (!pendingSyncRerender) return;
+  setTimeout(() => {
+    if (pendingSyncRerender && !isProtectedEditState()) {
+      pendingSyncRerender = false;
+      rerenderCurrent();
+    }
+  }, 0);
+});
+
 window.addEventListener('artiflex:store', () => {
   refreshBookmarkCounts();
 });
@@ -181,13 +203,39 @@ window.addEventListener('artiflex:unlock', () => {
   rerenderCurrent();
 });
 
-window.addEventListener('artiflex:sync-data', () => {
+window.addEventListener('artiflex:sync-data', (event) => {
+  refreshProfileChrome();
+  refreshBookmarkCounts();
+  const reason = event.detail && event.detail.reason;
+  if (reason === 'remote' && isProtectedEditState()) {
+    pendingSyncRerender = true;
+    showToast('Данные обновлены с другого устройства — экран обновится после правки', { tone: 'default' });
+    return;
+  }
   rerenderCurrent();
 });
 
 window.addEventListener('artiflex:sync-status', (event) => {
   const status = document.querySelector('[data-sync-status]');
-  if (!status) return;
-  status.textContent = event.detail.message;
-  status.dataset.state = event.detail.state;
+  if (status) {
+    status.textContent = event.detail.message;
+    status.dataset.state = event.detail.state;
+  }
+  const retry = document.querySelector('[data-sync-retry]');
+  if (retry) {
+    retry.hidden = event.detail.state !== 'error';
+  }
+});
+
+window.addEventListener('artiflex:storage-error', () => {
+  const now = Date.now();
+  if (now - lastStorageToastAt < 8000) return;
+  lastStorageToastAt = now;
+  showToast('В браузере не хватает места для сохранения — уменьшите размер картинок в студии', { tone: 'warn' });
+});
+
+window.addEventListener('artiflex:auth-event', (event) => {
+  if (event.detail && event.detail.event === 'PASSWORD_RECOVERY') {
+    window.location.hash = '#/profile?mode=reset';
+  }
 });
