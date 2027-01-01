@@ -1,6 +1,13 @@
 export function parseHash(hash = window.location.hash) {
   const raw = String(hash || '').replace(/^#/, '');
   if (!raw || raw === '/') return { path: '/', query: {}, parts: [], hash: '#/' };
+  if (/^(access_token|refresh_token|error|error_description|type)=|&(access_token|refresh_token|error_description)=/.test(raw)) {
+    const params = new URLSearchParams(raw);
+    if (params.get('type') === 'recovery') {
+      return { path: '/profile', query: { mode: 'reset' }, parts: ['profile'], hash: '#/profile?mode=reset' };
+    }
+    return { path: '/profile', query: {}, parts: ['profile'], hash: '#/profile' };
+  }
   const [pathPart, queryPart = ''] = raw.split('?');
   const path = pathPart.startsWith('/') ? pathPart : `/${pathPart}`;
   const query = {};

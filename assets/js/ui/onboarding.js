@@ -4,7 +4,7 @@ import { logoSvg } from '../art.js';
 import { store } from '../store.js';
 import { topics } from '../data.js';
 import { showToast } from './toast.js';
-import { supabase } from '../supabase.js';
+import { supabase, translateAuthError } from '../supabase.js';
 
 const LEVELS = [
   { value: 'База', label: 'База', hint: 'Начать с основ' },
@@ -126,44 +126,76 @@ export function startOnboarding() {
     });
   }
 
-  function paintRegistration() {
+  function paintRegistration(authMode = 'signup') {
     state.step = 0;
     paintSteps();
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
     const nameInput = textField('Как вас зовут', profile.name === 'Ваш профиль' ? '' : profile.name, 'Имя или псевдоним', 40);
     const handleInput = textField('Ник', profile.handle === 'you' ? '' : profile.handle, 'nickname', 24, '@');
     const roleInput = textField('Роль', profile.role === 'Художник · демо' ? '' : profile.role, 'Например: иллюстратор и мерчедел', 60);
     const emailInput = textField('Почта', '', 'you@example.com', 120);
     emailInput.input.type = 'email';
     emailInput.input.autocomplete = 'email';
-    const passwordInput = textField('Пароль', '', 'Минимум 6 символов', 72);
+    const passwordInput = textField('Пароль', '', authMode === 'signup' ? 'Минимум 6 символов' : 'Ваш пароль', 72);
     passwordInput.input.type = 'password';
-    passwordInput.input.autocomplete = 'new-password';
+    passwordInput.input.autocomplete = authMode === 'signup' ? 'new-password' : 'current-password';
     const error = h('p', { class: 'onboard-error', hidden: '' }, 'Заполните имя, почту и пароль.');
-    const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, 'Создать аккаунт', icon('arrow-right', { size: 16 }));
+    const notice = h('p', { class: 'onboard-notice', hidden: '' });
+
+    const submitText =
+      authMode === 'login' ? 'Войти' : authMode === 'forgot' ? 'Отправить ссылку' : 'Создать аккаунт';
+    const submit = h('button', { class: 'btn btn-primary btn-block', type: 'submit' }, submitText, icon('arrow-right', { size: 16 }));
+    const switchBtn = h(
+      'button',
+      {
+        class: 'onboard-skip onboard-switch',
+        type: 'button',
+        onclick: () => paintRegistration(authMode === 'signup' ? 'login' : 'signup')
+      },
+      authMode === 'signup' ? 'Уже есть аккаунт? Войти' : 'Создать новый аккаунт'
+    );
+    const forgotBtn =
+      authMode === 'login'
+        ? h(
+            'button',
+            {
+              class: 'onboard-skip',
+              type: 'button',
+              onclick: () => paintRegistration('forgot')
+            },
+            'Забыли пароль?'
+          )
+        : null;
     const skip = h(
       'button',
       { class: 'onboard-skip', type: 'button' },
       'Продолжить без аккаунта'
     );
 
+    const heading =
+      authMode === 'login' ? 'С возвращением' : authMode === 'forgot' ? 'Сброс пароля' : 'Начнём с профиля';
+    const lead =
+      authMode === 'login'
+        ? 'Войдите, чтобы загрузить закладки, заметки и черновики из вашего аккаунта.'
+        : authMode === 'forgot'
+          ? 'Укажите почту от аккаунта — отправим ссылку для смены пароля.'
+          : 'Создайте аккаунт, чтобы закладки, заметки и черновики синхронизировались между устройствами.';
+
     const form = h(
       'form',
       { class: 'onboard-form' },
       h('span', { class: 'kicker' }, 'Шаг 1 из 3'),
-      h('h1', { class: 'onboard-title', id: 'onboard-title' }, 'Начнём с профиля'),
-      h(
-        'p',
-        { class: 'onboard-lead' },
-        'Создайте аккаунт, чтобы закладки, заметки и черновики синхронизировались между устройствами.'
-      ),
-      nameInput.field,
-      handleInput.field,
-      roleInput.field,
+      h('h1', { class: 'onboard-title', id: 'onboard-title' }, heading),
+      h('p', { class: 'onboard-lead' }, lead),
+      authMode === 'signup' ? nameInput.field : null,
+      authMode === 'signup' ? handleInput.field : null,
+      authMode === 'signup' ? roleInput.field : null,
       emailInput.field,
-      passwordInput.field,
+      authMode !== 'forgot' ? passwordInput.field : null,
       error,
+      notice,
       h('div', { class: 'onboard-actions' }, submit),
-      skip,
+      h('div', { class: 'onboard-links' }, switchBtn, forgotBtn, skip),
       h(
         'p',
         { class: 'onboard-note mono-note' },
@@ -173,9 +205,61 @@ export function startOnboarding() {
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
+      error.hidden = true;
+      notice.hidden = true;
       const name = nameInput.input.value.trim();
       const email = emailInput.input.value.trim();
       const password = passwordInput.input.value;
+
+      if (authMode === 'forgot') {
+        if (!email) {
+          error.hidden = false;
+          error.textContent = 'Введите адрес электронной почты.';
+          emailInput.input.focus();
+          return;
+        }
+        submit.disabled = true;
+        submit.textContent = 'Отправляем…';
+        try {
+          const { error: authError } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+          if (authError) throw authError;
+          notice.hidden = false;
+          notice.textContent = `Если аккаунт ${email} существует, на него отправлена ссылка для сброса пароля.`;
+          showToast('Ссылка отправлена на почту', { tone: 'success' });
+        } catch (authError) {
+          error.hidden = false;
+          error.textContent = translateAuthError(authError);
+        } finally {
+          submit.disabled = false;
+          submit.replaceChildren(document.createTextNode(submitText), icon('arrow-right', { size: 16 }));
+        }
+        return;
+      }
+
+      if (authMode === 'login') {
+        if (!email || password.length < 6) {
+          error.hidden = false;
+          error.textContent = 'Введите почту и пароль (минимум 6 символов).';
+          (!email ? emailInput.input : passwordInput.input).focus();
+          return;
+        }
+        submit.disabled = true;
+        submit.textContent = 'Входим…';
+        try {
+          const { error: authError } = await supabase.auth.signInWithPassword({ email, password });
+          if (authError) throw authError;
+          closeFlow();
+          showToast('Вход выполнен — синхронизируем данные…', { tone: 'success' });
+        } catch (authError) {
+          error.hidden = false;
+          error.textContent = translateAuthError(authError);
+        } finally {
+          submit.disabled = false;
+          submit.replaceChildren(document.createTextNode(submitText), icon('arrow-right', { size: 16 }));
+        }
+        return;
+      }
+
       if (name.length < 2 || !email || password.length < 6) {
         error.hidden = false;
         error.textContent = 'Введите имя, корректную почту и пароль минимум из 6 символов.';
@@ -189,7 +273,7 @@ export function startOnboarding() {
           email,
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}${window.location.pathname}`,
+            emailRedirectTo: redirectTo,
             data: {
               name,
               handle: handleInput.input.value,
@@ -208,10 +292,10 @@ export function startOnboarding() {
         paintPreferences();
       } catch (authError) {
         error.hidden = false;
-        error.textContent = authError.message;
+        error.textContent = translateAuthError(authError);
       } finally {
         submit.disabled = false;
-        submit.replaceChildren(document.createTextNode('Создать аккаунт'), icon('arrow-right', { size: 16 }));
+        submit.replaceChildren(document.createTextNode(submitText), icon('arrow-right', { size: 16 }));
       }
     });
     skip.addEventListener('click', () => {
@@ -221,7 +305,8 @@ export function startOnboarding() {
 
     body.replaceChildren(form);
     body.scrollTop = 0;
-    requestAnimationFrame(() => nameInput.input.focus({ preventScroll: true }));
+    const focusTarget = authMode === 'signup' ? nameInput.input : emailInput.input;
+    requestAnimationFrame(() => focusTarget.focus({ preventScroll: true }));
   }
 
   function paintPreferences() {
@@ -278,7 +363,7 @@ export function startOnboarding() {
 
     const back = h(
       'button',
-      { class: 'btn btn-ghost btn-sm', type: 'button', onclick: paintRegistration },
+      { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => paintRegistration('signup') },
       icon('arrow-left', { size: 15 }),
       'Назад'
     );

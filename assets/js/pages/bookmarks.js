@@ -69,7 +69,7 @@ export function renderBookmarks() {
           'div',
           { class: 'section-head section-head-tight' },
           h('div', {}, h('span', { class: 'kicker' }, 'Доступы'), h('h2', {}, 'Открытые материалы')),
-          h('span', { class: 'mono-note' }, 'демо · локально')
+          h('span', { class: 'mono-note' }, 'демо · синк')
         ),
         h(
           'div',
@@ -92,7 +92,7 @@ export function renderBookmarks() {
         h(
           'p',
           { class: 'unlocked-note' },
-          'В демо доступ открывается локально и не является покупкой. В продакшене доступ должен проверяться на сервере.'
+          'В демо доступ открывается на клиенте (и синхронизируется с аккаунтом), но не является покупкой. В продакшене доступ должен проверяться на сервере.'
         )
       )
     );

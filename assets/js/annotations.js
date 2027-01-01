@@ -422,7 +422,7 @@ export function initAnnotations(page, material) {
       class: 'annot-note-input',
       rows: 4,
       maxlength: 800,
-      placeholder: 'Что важно запомнить? Заметка останется в этом браузере.'
+      placeholder: 'Что важно запомнить? Заметка сохранится локально и синхронизируется с аккаунтом.'
     });
     textarea.value = opts.note || '';
     let selectedColor = opts.color || ANNOT_COLORS[0];
